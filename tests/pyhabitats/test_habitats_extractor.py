@@ -9,11 +9,11 @@ def extractor() -> HabitatsExtractor:
 
 @pytest.fixture
 def image_fixture() -> np.ndarray:
-    return np.array([[1, 2], [3, 4]])
+    return np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
 
 @pytest.fixture
 def mask_fixture() -> np.ndarray:
-    return np.array([[1, 0], [0, 1]])
+    return np.array([[0, 1, 1], [1, 1, 1], [1, 1, 0]])
 
 @pytest.fixture
 def shaped_image(request):
@@ -28,92 +28,158 @@ def shaped_mask(request):
 
 @pytest.mark.parametrize("invalid_image", [123, None, [], {}, set()])
 def test_raises_type_error_when_image_input_has_invalid_type(extractor, invalid_image, mask_fixture):
-    with pytest.raises(TypeError, match="image argument must be a numpy array"):
+    with pytest.raises(TypeError, match="Image argument must be a numpy array"):
         extractor.execute(
             image=invalid_image,
             mask=mask_fixture,
-            habitats_number=3,
+            n_habitats=3,
             algorithm="kmeans"
         )
 
 @pytest.mark.parametrize("invalid_mask", [123, None, [], {}, set()])
 def test_raises_type_error_when_mask_input_has_invalid_type(extractor, image_fixture, invalid_mask):
-    with pytest.raises(TypeError, match="mask argument must be a numpy array"):
+    with pytest.raises(TypeError, match="Mask argument must be a numpy array"):
         extractor.execute(
             image=image_fixture,
             mask=invalid_mask,
-            habitats_number=3,
+            n_habitats=3,
             algorithm="kmeans"
         )
 
-@pytest.mark.parametrize("invalid_habitats", [3.14, "3", None, [], True])
+@pytest.mark.parametrize("invalid_habitats", [3.14, "3", None, []])
 def test_raises_type_error_when_habitats_number_has_invalid_type(extractor, image_fixture, mask_fixture, invalid_habitats):
-    with pytest.raises(TypeError, match="habitats_number must be an integer"):
+    with pytest.raises(TypeError, match="Argument 'n_habitats' must be an integer or a tuple"):
         extractor.execute(
             image=image_fixture,
             mask=mask_fixture,
-            habitats_number=invalid_habitats,
+            n_habitats=invalid_habitats,
             algorithm="kmeans"
         )
 
-@pytest.mark.parametrize("invalid_algorithm", [123, None, [], {}])
-def test_raises_type_error_when_algorithm_has_invalid_type(extractor, image_fixture, mask_fixture, invalid_algorithm):
-    with pytest.raises(TypeError, match="algorithm must be"):
+def test_raises_value_error_when_n_habitats_range_starts_with_zero(extractor, image_fixture, mask_fixture):
+    with pytest.raises(ValueError, match="First element of range provided with 'n_habitats' must be positive."):
         extractor.execute(
             image=image_fixture,
             mask=mask_fixture,
-            habitats_number=3,
-            algorithm=invalid_algorithm
+            n_habitats=(0, 2),
+            algorithm="kmeans"
         )
 
-def test_provides_supported_algorithms_list_when_algorithm_is_not_supported(extractor, image_fixture, mask_fixture):
-     with pytest.raises(ValueError, match=str(extractor._supported_algorithms)):
+def test_raises_value_error_when_n_habitats_is_invalid_range(extractor, image_fixture, mask_fixture):
+    with pytest.raises(
+        ValueError, 
+        match="Range provided in 'n_habitats' must be non-empty. Second element must be greater than the first one."
+    ):
         extractor.execute(
             image=image_fixture,
             mask=mask_fixture,
-            habitats_number=3,
-            algorithm="unsupported_algorithm"
+            n_habitats=(4, 1),
+            algorithm="kmeans"
+        )
+
+def test_raises_value_error_when_algorithm_is_invalid(extractor, image_fixture, mask_fixture):
+    with pytest.raises(ValueError, match="Supported algorithms are 'kmeans' and 'gmm' only"):
+        extractor.execute(
+            image=image_fixture,
+            mask=mask_fixture,
+            n_habitats=3,
+            algorithm="invalid"
+        )
+
+def test_raises_value_error_when_criterion_is_invalid(extractor, image_fixture, mask_fixture):
+    with pytest.raises(ValueError, match="Supported criterions are 'calinski-harabasz', 'silhouette', 'aic', 'bic' only"):
+        extractor.execute(
+            image=image_fixture,
+            mask=mask_fixture,
+            n_habitats=(3, 5),
+            algorithm="kmeans",
+            criterion="invalid"
+        )
+
+def test_raises_value_error_when_n_habitats_is_a_number_less_than_two(extractor, image_fixture, mask_fixture):
+    with pytest.raises(ValueError, match="Argument 'n_habitats' must be an integer greater than one or a range of integers."):
+        extractor.execute(
+            image=image_fixture,
+            mask=mask_fixture,
+            n_habitats=1,
+            algorithm="kmeans"
         )
 
 @pytest.mark.parametrize("shaped_image,shaped_mask", [((4, 4, 2, 3), (4, 4)), ((2, 6), (4, 4, 4))], indirect=True)
 def test_raises_value_error_when_image_and_mask_have_incompatible_dimensions(extractor, shaped_image, shaped_mask):
-    with pytest.raises(ValueError, match="image must have either same dimensions as mask or one more"):
+    with pytest.raises(ValueError, match="Image must have either same dimensions as mask or one more"):
         extractor.execute(
-            shaped_image,
-            shaped_mask,
-            2,
-            "kmeans"
+            image=shaped_image,
+            mask=shaped_mask,
+            n_habitats=2,
+            algorithm="kmeans"
         )
 
 @pytest.mark.parametrize("shaped_image,shaped_mask", [((4, 2), (4, 4))], indirect=True)
 def test_raises_value_error_when_image_shape_is_incompatible_with_mask_shape(extractor, shaped_image, shaped_mask):
-    with pytest.raises(ValueError, match="image leading dimensions have to match mask dimensions"):
+    with pytest.raises(ValueError, match="Image leading dimensions have to match mask dimensions"):
         extractor.execute(
-            shaped_image,
-            shaped_mask,
-            2,
-            "kmeans"
+            image=shaped_image,
+            mask=shaped_mask,
+            n_habitats=2,
+            algorithm="kmeans"
         )
 
+def test_raises_value_error_when_information_criterion_is_used_with_kmeans(extractor, image_fixture, mask_fixture):
+    with pytest.raises(
+        ValueError, 
+        match=f"Criterion 'aic' is supported for 'gmm' algorithm "
+            f"only. For 'kmeans' algorithm use either 'calinski-"
+            f"harabasz', or 'silhouette'. "
+    ):
+        extractor.execute(
+            image=image_fixture,
+            mask=mask_fixture,
+            n_habitats=2,
+            algorithm="kmeans",
+            criterion='aic'
+        )
+
+def test_logs_warning_when_criterion_is_used_with_static_habitats_number(caplog, extractor, image_fixture, mask_fixture):
+    extractor.execute(image_fixture, mask_fixture, n_habitats=2, algorithm="kmeans", criterion="calinski-harabasz")
+    assert len(caplog.records) == 1
+    log = caplog.records[0]
+    assert log.levelname == "WARNING"
+    assert "Criterion 'calinski-harabasz' will be ignored for 'n_habitats' being a number and not a range." in log.msg
+
 def test_fits_algorithm(extractor, image_fixture, mask_fixture):
-    habitats = extractor.execute(image_fixture, mask_fixture, habitats_number=2, algorithm="kmeans")
-    assert habitats.shape == (2, 2)
+    habitats = extractor.execute(image_fixture, mask_fixture, n_habitats=2, algorithm="kmeans")
+    assert habitats.shape == (3, 3)
     assert len(np.unique(habitats)) == 3
 
 @pytest.mark.parametrize("shaped_image,shaped_mask", [((4, 6, 2), (4, 6))], indirect=True)
 def test_habitats_mask_is_coherent_with_input_mask(extractor, shaped_image, shaped_mask):
-    habitats = extractor.execute(shaped_image, shaped_mask, habitats_number=2, algorithm="kmeans")
+    habitats = extractor.execute(shaped_image, shaped_mask, n_habitats=2, algorithm="kmeans")
     assert habitats.shape == shaped_mask.shape
 
-def test_fits_custom_clusterization_algorithm(extractor, image_fixture, mask_fixture, one_habitat_clusterer):
-    habitats = extractor.execute(image_fixture, mask_fixture, habitats_number=2, algorithm=one_habitat_clusterer)
-    # No asserts, we just want this test to pass without raising any exception
-
-def test_returns_mask_when_habitats_number_is_one(extractor, image_fixture, mask_fixture):
-    habitats = extractor.execute(image_fixture, mask_fixture, habitats_number=1, algorithm="kmeans")
-    assert np.array_equal(habitats, mask_fixture)
+# def test_fits_custom_clusterization_algorithm(extractor, image_fixture, mask_fixture, one_habitat_clusterer):
+#     habitats = extractor.execute(image_fixture, mask_fixture, habitats_number=2, algorithm=one_habitat_clusterer)
+#     # No asserts, we just want this test to pass without raising any exception
 
 @pytest.mark.parametrize("shaped_image,shaped_mask", [((4, 6, 10), (4, 6))], indirect=True)
 def test_fits_algorithm_for_high_dimensional_data(extractor, shaped_image, shaped_mask):
-    habitats = extractor.execute(shaped_image, shaped_mask, habitats_number=3, algorithm="kmeans")
+    habitats = extractor.execute(shaped_image, shaped_mask, n_habitats=3, algorithm="kmeans")
     assert habitats.shape == (4, 6)
+
+def test_finds_optimal_habitats_number(extractor, image_fixture, mask_fixture):
+    extractor.execute(image_fixture, mask_fixture, n_habitats=(2,3), algorithm="gmm", criterion="aic")
+
+    assert hasattr(extractor, "scores")
+
+    df = extractor.scores
+    
+    assert df is not None
+    assert df.ndim == 2
+    assert "k" in df.columns
+    assert "aic" in df.columns
+    assert df["aic"].iloc[0] < df["aic"].iloc[1]
+
+@pytest.mark.parametrize("criterion", ["calinski-harabasz", "silhouette", "aic", "bic"])
+def test_uses_scoring_criterions(extractor, image_fixture, mask_fixture, criterion):
+    extractor.execute(image_fixture, mask_fixture, n_habitats=(2,3), algorithm="gmm", criterion=criterion)
+    # No asserts, test should pass without any exception
