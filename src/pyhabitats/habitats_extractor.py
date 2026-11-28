@@ -153,6 +153,7 @@ class HabitatsExtractor:
         models = {}
         scores = {}
         for k in range(n_habitats[0], n_habitats[1] + 1):
+            logger.info(f"Fitting model with k={k}")
             model = self._build_model(algorithm, k)
             labels = model.fit_predict(X)
 
