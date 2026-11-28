@@ -30,7 +30,8 @@ class HabitatsExtractor:
         mask: np.ndarray,
         n_habitats: int | tuple[int, int],
         algorithm: Literal["kmeans", "gmm"],
-        scoring: Literal["calinski-harabasz", "silhouette", "aic", "bic"] | None = None,
+        criterion: Literal["calinski-harabasz", "silhouette", "aic", "bic"]
+        | None = None,
     ) -> np.ndarray:
         """Identifies habitats in image.
 
@@ -40,35 +41,53 @@ class HabitatsExtractor:
         resulting cluster.
 
         Args:
-
+            image: Image array of feature values used for clustering.
+            mask: Binary mask array indicating regions of interest to include in
+                segmentation.
+            n_habitats: Exact number of habitat clusters as an ``int``, or an
+                inclusive ``(min_habitats, max_habitats)`` range when selecting
+                opimal number of clusters automatically.
+            algorithm: Clustering algorithm to fit, either ``"kmeans"`` or
+                ``"gmm"``.
+            criterion: Criterion used to select the optimal number of habitats when
+                ``n_habitats`` is a range. Supports ``"calinski-harabasz"``,
+                ``"silhouette"``, ``"aic"`` and ``"bic"``. Criterions ``"aic"``
+                and ``"bic"`` are supported for algorithm ``"gmm"`` only. Defaults
+                to ``None``.
 
         Returns:
-            np.ndarray: A numpy array with extracted habitats. Each habitat is identified
-                by positive, integer value 1, 2, 3 and so on. Background is identifed by value 0.
+            np.ndarray: A numpy array with extracted habitats. Each habitat is
+                identified by positive, integer value 1, 2, 3 and so on.
+                Background is identifed by value 0.
         """
         if not isinstance(image, np.ndarray):
-            raise TypeError(f"Image argument must be a numpy array, got {type(image)}")
+            raise TypeError(f"Image argument must be a numpy array, got {type(image)}.")
 
         if not isinstance(mask, np.ndarray):
-            raise TypeError(f"Mask argument must be a numpy array, got {type(mask)}")
+            raise TypeError(f"Mask argument must be a numpy array, got {type(mask)}.")
 
         if algorithm not in ("kmeans", "gmm"):
-            pass
-
-        if scoring not in ("calinski-harabasz", "silhouette", "aic", "bic"):
-            pass
-
-        if algorithm == "kmeans" and scoring in ("aic", "bic"):
             raise ValueError(
-                f"Metric '{scoring}' is supported for GMM algorithm only. "
-                f"For {algorithm} use one of: 'calinski-harabasz', "
-                f"'silhouette'. "
+                f"Supported algorithms are 'kmeans' and 'gmm' only, got {algorithm}."
+            )
+
+        if criterion not in ("calinski-harabasz", "silhouette", "aic", "bic"):
+            raise ValueError(
+                f"Supported criterions are 'calinski-harabasz', 'silhouette',"
+                f" 'aic', 'bic' only, got {criterion}."
+            )
+
+        if algorithm == "kmeans" and criterion in ("aic", "bic"):
+            raise ValueError(
+                f"Criterion '{criterion}' is supported for 'gmm' algorithm "
+                f"only. For '{algorithm}' algorithm use either 'calinski-"
+                f"harabasz', or 'silhouette'. "
             )
 
         if isinstance(n_habitats, int) and n_habitats <= 1:
             raise ValueError(
                 f"Argument 'n_habitats' must be an integer greater than two "
-                f"or a pair of integers. Got {n_habitats} <= 1."
+                f"or a range of integers. Got {n_habitats} <= 1."
             )
 
         if isinstance(n_habitats, tuple):
@@ -86,16 +105,16 @@ class HabitatsExtractor:
                     f"{n_habitats[0]} >= {n_habitats[1]}."
                 )
 
-        if isinstance(n_habitats, int) and isinstance(scoring, str):
+        if isinstance(n_habitats, int) and isinstance(criterion, str):
             logger.warning(
-                f"Scoring metric '{scoring}' will be ignored for 'n_habitats' "
-                f"being a number - not a pair."
+                f"Criterion '{criterion}' will be ignored for 'n_habitats' "
+                f"being a number and not a range."
             )
 
         self._check_image_and_mask_compatibility(image, mask)
 
         X = self._extract_image_features(image, mask)
-        _, model = self._fit_model(X, n_habitats, algorithm, scoring)
+        _, model = self._fit_model(X, n_habitats, algorithm, criterion)
         habitats = self._predict_habitats(X, model, mask)
 
         return habitats
@@ -106,12 +125,14 @@ class HabitatsExtractor:
         n = mask.ndim
         if not (image.ndim == mask.ndim or image.ndim == mask.ndim + 1):
             raise ValueError(
-                f"image must have either same dimensions as mask or one more, got image.ndim={image.ndim}, mask.ndim={mask.ndim}"
+                f"image must have either same dimensions as mask or one more"
+                f", got image.ndim={image.ndim}, mask.ndim={mask.ndim}."
             )
 
         if image.shape[:n] != mask.shape:
             raise ValueError(
-                f"image leading dimensions have to match mask dimensions, got mask.shape={mask.shape}, image.shape={image.shape}"
+                f"image leading dimensions have to match mask dimensions, got"
+                f"mask.shape={mask.shape}, image.shape={image.shape}."
             )
 
     def _extract_image_features(
@@ -154,7 +175,7 @@ class HabitatsExtractor:
     ) -> np.ndarray:
         labels = getattr(model, "labels_", model.predict(X))
         habitats = np.zeros_like(mask, dtype=int)
-        habitats[mask == 1] = labels
+        habitats[mask == 1] = labels + 1
         return habitats
 
     def _build_model(self, algorithm: str, k: int) -> KMeans | GaussianMixture:
