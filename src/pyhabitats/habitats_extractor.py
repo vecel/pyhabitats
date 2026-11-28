@@ -71,7 +71,12 @@ class HabitatsExtractor:
                 f"Supported algorithms are 'kmeans' and 'gmm' only, got {algorithm}."
             )
 
-        if criterion not in ("calinski-harabasz", "silhouette", "aic", "bic"):
+        if criterion is not None and criterion not in (
+            "calinski-harabasz",
+            "silhouette",
+            "aic",
+            "bic",
+        ):
             raise ValueError(
                 f"Supported criterions are 'calinski-harabasz', 'silhouette',"
                 f" 'aic', 'bic' only, got {criterion}."
@@ -84,18 +89,24 @@ class HabitatsExtractor:
                 f"harabasz', or 'silhouette'. "
             )
 
+        if not isinstance(n_habitats, (int, tuple)):
+            raise TypeError(
+                f"Argument 'n_habitats' must be an integer or a tuple, got "
+                f"{type(n_habitats)}"
+            )
+
         if isinstance(n_habitats, int) and n_habitats <= 1:
             raise ValueError(
-                f"Argument 'n_habitats' must be an integer greater than two "
+                f"Argument 'n_habitats' must be an integer greater than one "
                 f"or a range of integers. Got {n_habitats} <= 1."
             )
 
         if isinstance(n_habitats, tuple):
-            if n_habitats[0] <= 1:
+            if n_habitats[0] <= 0:
                 raise ValueError(
                     f"First element of range provided with 'n_habitats' must "
-                    f"be greater than one. Got ({n_habitats[0]}, "
-                    f"{n_habitats[1]}) where {n_habitats[0]} <= 1."
+                    f"be positive. Got ({n_habitats[0]}, "
+                    f"{n_habitats[1]}) where {n_habitats[0]} <= 0."
                 )
             if n_habitats[0] >= n_habitats[1]:
                 raise ValueError(
@@ -125,13 +136,13 @@ class HabitatsExtractor:
         n = mask.ndim
         if not (image.ndim == mask.ndim or image.ndim == mask.ndim + 1):
             raise ValueError(
-                f"image must have either same dimensions as mask or one more"
+                f"Image must have either same dimensions as mask or one more"
                 f", got image.ndim={image.ndim}, mask.ndim={mask.ndim}."
             )
 
         if image.shape[:n] != mask.shape:
             raise ValueError(
-                f"image leading dimensions have to match mask dimensions, got"
+                f"Image leading dimensions have to match mask dimensions, got"
                 f"mask.shape={mask.shape}, image.shape={image.shape}."
             )
 
@@ -185,8 +196,6 @@ class HabitatsExtractor:
 
         if algorithm == "gmm":
             return GaussianMixture(n_components=k)
-
-        raise ValueError(f"Unknown model: {algorithm}")
 
     def _score_model(
         self,
