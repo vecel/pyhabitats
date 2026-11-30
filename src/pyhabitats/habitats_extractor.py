@@ -5,82 +5,133 @@ for identifying and extracting habitat regions using input image and mask
 data.
 """
 
-import numpy as np
-from sklearn.cluster import AgglomerativeClustering, KMeans
+import logging
+from typing import Literal
 
-from .cluster_algorithm import ClusterAlgorithm
-from .image_loader import ImageLoader
+import numpy as np
+import pandas as pd
+from sklearn.cluster import KMeans
+from sklearn.metrics import calinski_harabasz_score, silhouette_score
+from sklearn.mixture import GaussianMixture
+
+logger = logging.getLogger(__name__)
 
 
 class HabitatsExtractor:
     """Extractor for identifying distinct habitats from image.
 
     This class allows to specify number of habitats and clusterization algorithm
-    used during extraction. Supports predefined algorithms and custom ones compatible
-    with `ClusterAlgorithm` type.
+    used during extraction.
     """
-
-    def __init__(self) -> None:
-        self._supported_algorithms = ["kmeans", "agglomerative"]
 
     def execute(
         self,
         image: np.ndarray,
         mask: np.ndarray,
-        habitats_number: int,
-        algorithm: str | ClusterAlgorithm,
+        n_habitats: int | tuple[int, int],
+        algorithm: Literal["kmeans", "gmm"],
+        criterion: Literal["calinski-harabasz", "silhouette", "aic", "bic"]
+        | None = None,
     ) -> np.ndarray:
         """Identifies habitats in image.
 
         Applies a specified clustering algorithm to the region of the input image
-        defined by the provided mask. It partitions the masked pixels into the
-        requested number of classes and generates a mask for each resulting cluster.
+        defined by the provided mask. Partitions the masked pixels into the classes
+        with classes number determined by scoring metric. Generates a mask for each
+        resulting cluster.
 
         Args:
-            image (np.ndarray): A numpy array representing the image.
-            mask (np.ndarray): A numpy array representing the mask. Must be
-                binary.
-            habitats_number (int): Number of habitats to extract. If set to 1, provided
-                mask will be returned as output.
-            algorithm (str | ClusterAlgorithm): Clusterization algorithm used for
-                extraction.
+            image: Image array of feature values used for clustering.
+            mask: Binary mask array indicating regions of interest to include in
+                segmentation.
+            n_habitats: Exact number of habitat clusters as an ``int``, or an
+                inclusive ``(min_habitats, max_habitats)`` range when selecting
+                opimal number of clusters automatically.
+            algorithm: Clustering algorithm to fit, either ``"kmeans"`` or
+                ``"gmm"``.
+            criterion: Criterion used to select the optimal number of habitats when
+                ``n_habitats`` is a range. Supports ``"calinski-harabasz"``,
+                ``"silhouette"``, ``"aic"`` and ``"bic"``. Criterions ``"aic"``
+                and ``"bic"`` are supported for algorithm ``"gmm"`` only. Defaults
+                to ``None``.
 
         Returns:
-            np.ndarray: A numpy array with extracted habitats. Each habitat is identified
-                by positive, integer value 1, 2, 3 and so on. Background is identifed by value 0.
+            np.ndarray: A numpy array with extracted habitats. Each habitat is
+                identified by positive, integer value 1, 2, 3 and so on.
+                Background is identifed by value 0.
         """
         if not isinstance(image, np.ndarray):
-            raise TypeError(f"image argument must be a numpy array, got {type(image)}")
+            raise TypeError(f"Image argument must be a numpy array, got {type(image)}.")
 
         if not isinstance(mask, np.ndarray):
-            raise TypeError(f"mask argument must be a numpy array, got {type(mask)}")
+            raise TypeError(f"Mask argument must be a numpy array, got {type(mask)}.")
 
-        if not isinstance(habitats_number, int) or isinstance(habitats_number, bool):
-            raise TypeError(
-                f"habitats_number must be an integer, got {type(habitats_number)}"
+        if algorithm not in ("kmeans", "gmm"):
+            raise ValueError(
+                f"Supported algorithms are 'kmeans' and 'gmm' only, got {algorithm}."
             )
 
-        if not isinstance(algorithm, (str, ClusterAlgorithm)):
+        if criterion is not None and criterion not in (
+            "calinski-harabasz",
+            "silhouette",
+            "aic",
+            "bic",
+        ):
+            raise ValueError(
+                f"Supported criterions are 'calinski-harabasz', 'silhouette',"
+                f" 'aic', 'bic' only, got {criterion}."
+            )
+
+        if algorithm == "kmeans" and criterion in ("aic", "bic"):
+            raise ValueError(
+                f"Criterion '{criterion}' is supported for 'gmm' algorithm "
+                f"only. For '{algorithm}' algorithm use either 'calinski-"
+                f"harabasz', or 'silhouette'. "
+            )
+
+        if not isinstance(n_habitats, (int, tuple)):
             raise TypeError(
-                f"algorithm must be a string from list: {self._supported_algorithms} or an instance of ClusterAlgorithm, got {type(algorithm)}"
+                f"Argument 'n_habitats' must be an integer or a tuple, got "
+                f"{type(n_habitats)}"
+            )
+
+        if isinstance(n_habitats, int) and n_habitats <= 1:
+            raise ValueError(
+                f"Argument 'n_habitats' must be an integer greater than one "
+                f"or a range of integers. Got {n_habitats} <= 1."
+            )
+
+        if isinstance(n_habitats, tuple):
+            if n_habitats[0] <= 1:
+                raise ValueError(
+                    f"First element of range provided with 'n_habitats' must "
+                    f"be greater than one. Got ({n_habitats[0]}, "
+                    f"{n_habitats[1]}) where {n_habitats[0]} <= 1."
+                )
+            if n_habitats[0] >= n_habitats[1]:
+                raise ValueError(
+                    f"Range provided in 'n_habitats' must be non-empty. "
+                    f"Second element must be greater than the first one. Got "
+                    f"({n_habitats[0]}, {n_habitats[1]}) where "
+                    f"{n_habitats[0]} >= {n_habitats[1]}."
+                )
+
+        if isinstance(n_habitats, tuple) and criterion is None:
+            raise ValueError(
+                "Criterion must be specified when 'n_habitats' is a range."
+            )
+
+        if isinstance(n_habitats, int) and isinstance(criterion, str):
+            logger.warning(
+                f"Criterion '{criterion}' will be ignored for 'n_habitats' "
+                f"being a number and not a range."
             )
 
         self._check_image_and_mask_compatibility(image, mask)
-        alg = self._get_algorithm(algorithm, n_clusters=habitats_number)
 
-        features_number = image.shape[-1] if image.ndim > mask.ndim else 1
-        alg.fit(image[mask == 1].reshape(-1, features_number))
-
-        habitats = np.zeros_like(mask, dtype=int)
-
-        if hasattr(alg, "labels_"):
-            habitats[mask == 1] = alg.labels_ + 1
-        elif hasattr(alg, "labels"):
-            habitats[mask == 1] = alg.labels + 1
-        else:
-            raise AttributeError(
-                "Did not found neither .labels nor .labels_ attribute for algorithm"
-            )
+        X = self._extract_image_features(image, mask)
+        _, model = self._fit_model(X, n_habitats, algorithm, criterion)
+        habitats = self._predict_habitats(X, model, mask)
 
         return habitats
 
@@ -90,33 +141,79 @@ class HabitatsExtractor:
         n = mask.ndim
         if not (image.ndim == mask.ndim or image.ndim == mask.ndim + 1):
             raise ValueError(
-                f"image must have either same dimensions as mask or one more, got image.ndim={image.ndim}, mask.ndim={mask.ndim}"
+                f"Image must have either same dimensions as mask or one more"
+                f", got image.ndim={image.ndim}, mask.ndim={mask.ndim}."
             )
 
         if image.shape[:n] != mask.shape:
             raise ValueError(
-                f"image leading dimensions have to match mask dimensions, got mask.shape={mask.shape}, image.shape={image.shape}"
+                f"Image leading dimensions have to match mask dimensions, got"
+                f"mask.shape={mask.shape}, image.shape={image.shape}."
             )
 
-    def _get_algorithm(
-        self, algorithm: str | ClusterAlgorithm, **kwargs: dict[str, int]
-    ) -> ClusterAlgorithm:
-        """Returns the clustering algorithm based on the provided string.
+    def _extract_image_features(
+        self, image: np.ndarray, mask: np.ndarray
+    ) -> np.ndarray:
+        n_features = image.shape[-1] if image.ndim > mask.ndim else 1
+        return image[mask == 1].reshape(-1, n_features)
 
-        Args:
-            algorithm: A string representing the desired clustering algorithm.
+    def _fit_model(
+        self, X: np.ndarray, n_habitats: tuple[int, int], algorithm: str, scoring: str
+    ) -> tuple[int, KMeans | GaussianMixture]:
 
-        Returns:
-            An instance of the specified clustering algorithm.
-        """
-        if isinstance(algorithm, ClusterAlgorithm):
-            return algorithm
+        if isinstance(n_habitats, int):
+            model = self._build_model(algorithm, n_habitats)
+            model.fit_predict(X)
+            return n_habitats, model
 
+        models = {}
+        scores = {}
+        for k in range(n_habitats[0], n_habitats[1] + 1):
+            logger.info(f"Fitting model with k={k}")
+            model = self._build_model(algorithm, k)
+            labels = model.fit_predict(X)
+
+            scores[k] = self._score_model(model, scoring, X, labels)
+            models[k] = model
+
+        lower_better = scoring in ("aic", "bic")
+
+        df = pd.DataFrame(data=scores.items(), columns=["k", scoring])
+        df.sort_values(by=scoring, ascending=lower_better, inplace=True)
+
+        best_k = df["k"].iloc[0]
+
+        self.scores = df
+
+        return best_k, models[best_k]
+
+    def _predict_habitats(
+        self, X: np.ndarray, model: KMeans | GaussianMixture, mask: np.ndarray
+    ) -> np.ndarray:
+        labels = getattr(model, "labels_", model.predict(X))
+        habitats = np.zeros_like(mask, dtype=int)
+        habitats[mask == 1] = labels + 1
+        return habitats
+
+    def _build_model(self, algorithm: str, k: int) -> KMeans | GaussianMixture:
         if algorithm == "kmeans":
-            return KMeans(n_clusters=kwargs.get("n_clusters", 2))
-        elif algorithm == "agglomerative":
-            return AgglomerativeClustering(n_clusters=kwargs.get("n_clusters", 2))
-        else:
-            raise ValueError(
-                f"Unsupported algorithm: {algorithm}. Supported algorithms are: {self._supported_algorithms}"
-            )
+            return KMeans(n_clusters=k)
+
+        if algorithm == "gmm":
+            return GaussianMixture(n_components=k)
+
+    def _score_model(
+        self,
+        model: KMeans | GaussianMixture,
+        scoring: str,
+        X: np.ndarray,
+        labels: np.ndarray,
+    ) -> float:
+        if scoring == "calinski-harabasz":
+            return calinski_harabasz_score(X, labels)
+        if scoring == "silhouette":
+            return silhouette_score(X, labels)
+        if scoring == "aic":
+            return model.aic(X)
+        if scoring == "bic":
+            return model.bic(X)
