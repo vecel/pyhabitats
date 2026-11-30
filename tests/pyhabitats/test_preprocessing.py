@@ -132,3 +132,59 @@ def test_processes_features_independently(
     result = processor.normalize(multi_feature_image_fixture, mask_fixture, index=[0, 1])
 
     assert np.array_equal(result, expected)
+
+def test_clip_to_mask_works(processor, image_fixture, mask_fixture):
+    expected = image_fixture.copy()
+    expected[mask_fixture != 1] = 0
+
+    result = processor.clip_to_mask(image_fixture, mask_fixture)
+
+    assert np.array_equal(result, expected)
+
+
+def test_processes_more_than_two_features(processor, image_fixture, mask_fixture):
+    image_4ch = np.stack([image_fixture] * 4, axis=-1)
+
+    result = processor.normalize(image_4ch, mask_fixture)
+
+    for ch in range(4):
+        assert np.isclose(result[mask_fixture == 1, ch].max(), 1.0)
+        assert np.isclose(result[mask_fixture == 1, ch].min(), 0.0)
+
+
+def test_empty_index_returns_unchanged_copy(processor, multi_feature_image_fixture, mask_fixture):
+    result = processor.normalize(multi_feature_image_fixture, mask_fixture, index=[])
+
+    assert np.array_equal(result, multi_feature_image_fixture)
+
+
+def test_empty_mask_raises_value_error(processor, image_fixture):
+    empty_mask = np.zeros_like(image_fixture)
+
+    with pytest.raises(ValueError, match="ROI"):
+        processor.standardize(image_fixture, empty_mask)
+
+
+@pytest.mark.parametrize("bad_index", [-1, 2, [0, 0], [0, 5], True])
+def test_invalid_index_raises(processor, multi_feature_image_fixture, mask_fixture, bad_index):
+    with pytest.raises((ValueError, TypeError)):
+        processor.normalize(multi_feature_image_fixture, mask_fixture, index=bad_index)
+
+
+@pytest.mark.parametrize(
+    "clip_range,mode",
+    [
+        ((5, 2), "value"),
+        ((0.0, 1.5), "quantile"),
+        ((-0.1, 0.9), "quantile"),
+        ((0, 1), "invalid_mode"),
+    ],
+)
+def test_clip_invalid_arguments_raise(processor, image_fixture, mask_fixture, clip_range, mode):
+    with pytest.raises(ValueError):
+        processor.clip(image_fixture, mask_fixture, clip_range=clip_range, mode=mode)
+
+
+def test_discretize_invalid_bins_raises(processor, image_fixture, mask_fixture):
+    with pytest.raises(ValueError):
+        processor.discretize(image_fixture, mask_fixture, bins=1)
