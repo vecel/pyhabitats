@@ -104,15 +104,41 @@ class ImageLoader:
             for osz, ospc, tspc in zip(orig_size, orig_spacing, target_spacing)
         ]
 
+        orig_spacing_arr = np.array(orig_spacing, dtype=np.float64)
+        target_spacing_arr = np.array(target_spacing, dtype=np.float64)
+        orig_size_arr = np.array(orig_size, dtype=np.float64)
+        new_size_arr = np.array(new_size, dtype=np.float64)
+
+        shift = 0.5 * (
+            (orig_size_arr - 1) * orig_spacing_arr
+            - (new_size_arr - 1) * target_spacing_arr
+        )
+        direction = np.array(image.GetDirection()).reshape(len(orig_size), len(orig_size))
+        new_origin = tuple(np.array(image.GetOrigin()) + direction @ shift)
+
+        input_image = sitk.Cast(image, sitk.sitkFloat32) if is_mask else image
+
         resampler = sitk.ResampleImageFilter()
         resampler.SetOutputSpacing(target_spacing)
         resampler.SetSize(new_size)
         resampler.SetOutputDirection(image.GetDirection())
-        resampler.SetOutputOrigin(image.GetOrigin())
+        resampler.SetOutputOrigin(new_origin)
         resampler.SetTransform(sitk.Transform())
-        resampler.SetDefaultPixelValue(0)
+        resampler.SetDefaultPixelValue(0.0)
+        resampler.SetOutputPixelType(sitk.sitkFloat32)
+
         resampler.SetInterpolator(
-            sitk.sitkNearestNeighbor if is_mask else sitk.sitkBSpline
+            sitk.sitkLinear if is_mask else sitk.sitkBSpline
         )
+
+        if is_mask:
+            resampled = sitk.BinaryThreshold(
+                resampled,
+                lowerThreshold=0.5,
+                upperThreshold=float("inf"),
+                insideValue=1,
+                outsideValue=0,
+            )
+            resampled = sitk.Cast(resampled, sitk.sitkUInt8)
 
         return resampler.Execute(image)
