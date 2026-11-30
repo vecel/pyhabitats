@@ -10,6 +10,36 @@ class ImageProcessor:
         result[mask != 1] = 0
         return result
 
+    def clip(
+        self,
+        image: np.ndarray,
+        mask: np.ndarray,
+        index: int | list[int] | None = None,
+        range: tuple[int, int] | tuple[float, float] = (0.0, 1.0),
+    ) -> np.ndarray:
+        if not isinstance(range, tuple):
+            raise TypeError("Range must be a tuple of ints or floats.")
+        if not isinstance(range[0], (int, float)):
+            raise TypeError(
+                f"Range start must be an int or float, got {type(range[0])}."
+            )
+        if not isinstance(range[1], (int, float)):
+            raise TypeError(f"Range end must be an int or float, got {type(range[1])}.")
+        if type(range[0]) != type(range[1]):
+            raise TypeError(
+                f"Range start and end must have the same type,"
+                f" got ({type(range[0])}, {type(range[1])})"
+            )
+        if range[0] >= range[1]:
+            raise ValueError(
+                f"Cannot clip to invalid range ({range[0]}, {range[1]}). "
+                f"Range start must be less than end."
+            )
+
+        return self._apply_processing(
+            image, mask, index, lambda feature: self._clipped_feature(feature, range)
+        )
+
     def standardize(
         self, image: np.ndarray, mask: np.ndarray, index: int | list[int] | None = None
     ) -> np.ndarray:
@@ -71,7 +101,7 @@ class ImageProcessor:
                 f", got image.ndim={image.ndim}, mask.ndim={mask.ndim}."
             )
 
-        if image.ndim[: mask.ndim] != mask.shape:
+        if image.shape[: mask.ndim] != mask.shape:
             raise ValueError(
                 f"Image shape {image.shape} does not match mask shape {mask.shape}."
             )
@@ -126,3 +156,18 @@ class ImageProcessor:
     def _binned_feature(self, feature: np.ndarray, bins: int) -> np.ndarray:
         discretizer = KBinsDiscretizer(n_bins=bins, encode="ordinal", dtype=np.float32)
         return discretizer.fit_transform(feature)
+
+    def _clipped_feature(
+        self, feature: np.ndarray, clip: tuple[int, int] | tuple[float, float]
+    ) -> np.ndarray:
+        if isinstance(clip[0], int):
+            feature = np.clip(feature, a_min=clip[0], a_max=clip[1])
+
+        if isinstance(clip[1], float):
+            n_cols = feature.shape[1]
+            for col in range(n_cols):
+                a_min = np.quantile(feature[:, col], clip[0])
+                a_max = np.quantile(feature[:, col], clip[1])
+                feature[:, col] = np.clip(feature[:, col], a_min=a_min, a_max=a_max)
+
+        return feature
