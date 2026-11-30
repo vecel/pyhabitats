@@ -116,6 +116,11 @@ class HabitatsExtractor:
                     f"{n_habitats[0]} >= {n_habitats[1]}."
                 )
 
+        if isinstance(n_habitats, tuple) and criterion is None:
+            raise ValueError(
+                "Criterion must be specified when 'n_habitats' is a range."
+            )
+
         if isinstance(n_habitats, int) and isinstance(criterion, str):
             logger.warning(
                 f"Criterion '{criterion}' will be ignored for 'n_habitats' "
