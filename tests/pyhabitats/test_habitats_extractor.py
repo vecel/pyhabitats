@@ -142,17 +142,17 @@ def test_raises_value_error_when_information_criterion_is_used_with_kmeans(extra
 
 def test_raises_value_error_when_habitats_range_starts_with_one(extractor, image_fixture, mask_fixture):
     with pytest.raises(
-            ValueError, 
-            match="First element of range provided with 'n_habitats' must "
-                "be greater than one."
-        ):
-            extractor.execute(
-                image=image_fixture,
-                mask=mask_fixture,
-                n_habitats=(1, 3),
-                algorithm="kmeans",
-                criterion="calinski-harabasz"
-            )
+        ValueError, 
+        match="First element of range provided with 'n_habitats' must "
+            "be greater than one."
+    ):
+        extractor.execute(
+            image=image_fixture,
+            mask=mask_fixture,
+            n_habitats=(1, 3),
+            algorithm="kmeans",
+            criterion="calinski-harabasz"
+        )
 
 def test_raises_value_error_when_criterion_is_not_specified_with_habitats_range(extractor, image_fixture, mask_fixture):
     with pytest.raises(
