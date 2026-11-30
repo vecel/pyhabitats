@@ -154,6 +154,19 @@ def test_raises_value_error_when_habitats_range_starts_with_one(extractor, image
                 criterion="calinski-harabasz"
             )
 
+def test_raises_value_error_when_criterion_is_not_specified_with_habitats_range(extractor, image_fixture, mask_fixture):
+    with pytest.raises(
+        ValueError, 
+        match="Criterion must be specified when 'n_habitats' is a range."
+    ):
+        extractor.execute(
+            image=image_fixture,
+            mask=mask_fixture,
+            n_habitats=(2, 3),
+            algorithm="kmeans",
+            criterion=None
+        )
+
 def test_logs_warning_when_criterion_is_used_with_static_habitats_number(caplog, extractor, image_fixture, mask_fixture):
     extractor.execute(image_fixture, mask_fixture, n_habitats=2, algorithm="kmeans", criterion="calinski-harabasz")
     assert len(caplog.records) == 1
