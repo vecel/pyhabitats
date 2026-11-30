@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import numpy as np
 from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, StandardScaler
-
+from typing import Literal
 
 class ImageProcessor:
     def clip_to_mask(self, image: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -14,30 +14,25 @@ class ImageProcessor:
         self,
         image: np.ndarray,
         mask: np.ndarray,
+        clip_range: tuple[float, float] = (0.0, 1.0),
+        mode: Literal["value", "quantile"] = "value",
         index: int | list[int] | None = None,
-        range: tuple[int, int] | tuple[float, float] = (0.0, 1.0),
     ) -> np.ndarray:
-        if not isinstance(range, tuple):
-            raise TypeError("Range must be a tuple of ints or floats.")
-        if not isinstance(range[0], (int, float)):
-            raise TypeError(
-                f"Range start must be an int or float, got {type(range[0])}."
-            )
-        if not isinstance(range[1], (int, float)):
-            raise TypeError(f"Range end must be an int or float, got {type(range[1])}.")
-        if type(range[0]) != type(range[1]):
-            raise TypeError(
-                f"Range start and end must have the same type,"
-                f" got ({type(range[0])}, {type(range[1])})"
-            )
-        if range[0] >= range[1]:
+        if mode not in ("value", "quantile"):
+            raise ValueError(f"Mode must be 'value' or 'quantile', got '{mode}'.")
+
+        self._validate_range(clip_range, name="clip_range")
+
+        if mode == "quantile" and not (0.0 <= clip_range[0] < clip_range[1] <= 1.0):
             raise ValueError(
-                f"Cannot clip to invalid range ({range[0]}, {range[1]}). "
-                f"Range start must be less than end."
+                f"Quantile clip_range must be within [0.0, 1.0], got {clip_range}."
             )
 
         return self._apply_processing(
-            image, mask, index, lambda feature: self._clipped_feature(feature, range)
+            image,
+            mask,
+            index,
+            lambda feature: self._clipped_feature(feature, clip_range, mode),
         )
 
     def standardize(
@@ -54,6 +49,9 @@ class ImageProcessor:
         bins: int,
         index: int | list[int] | None = None,
     ) -> np.ndarray:
+        if not isinstance(bins, int) or isinstance(bins, bool) or bins < 2:
+            raise ValueError(f"Bins must be an integer >= 2, got {bins}.")
+
         return self._apply_processing(
             image, mask, index, lambda feature: self._binned_feature(feature, bins)
         )
@@ -62,20 +60,39 @@ class ImageProcessor:
         self,
         image: np.ndarray,
         mask: np.ndarray,
-        range: tuple[int, int] = (0, 1),
+        feature_range: tuple[float, float] = (0.0, 1.0),
         index: int | list[int] | None = None,
     ) -> np.ndarray:
-        if range[0] >= range[1]:
-            raise ValueError(
-                f"Cannot normalize to invalid range ({range[0]}, {range[1]}). "
-                f"Range start must be less than end."
-            )
+        self._validate_range(feature_range, name="feature_range")
 
         return self._apply_processing(
-            image, mask, index, lambda feature: self._normalized_feature(feature, range)
+            image,
+            mask,
+            index,
+            lambda feature: self._normalized_feature(feature, feature_range),
         )
 
     # add moving window
+
+    def _validate_range(self, value_range: tuple[float, float], name: str) -> None:
+        if not isinstance(value_range, tuple) or len(value_range) != 2:
+            raise TypeError(f"'{name}' must be a 2-element tuple, got {value_range}.")
+
+        low, high = value_range
+        if (
+            not isinstance(low, (int, float))
+            or isinstance(low, bool)
+            or not isinstance(high, (int, float))
+            or isinstance(high, bool)
+        ):
+            raise TypeError(
+                f"Elements of '{name}' must be int or float, got ({type(low)}, {type(high)})."
+            )
+
+        if low >= high:
+            raise ValueError(
+                f"Invalid '{name}' ({low}, {high}): start must be less than end."
+            )
 
     def _apply_processing(
         self,
@@ -88,11 +105,11 @@ class ImageProcessor:
             raise TypeError(f"Image argument must be a numpy array, got {type(image)}.")
 
         if not isinstance(mask, np.ndarray):
-            raise TypeError(f"Mask argument must be a numpy array, got {type(image)}.")
+            raise TypeError(f"Mask argument must be a numpy array, got {type(mask)}.")
 
         if not (isinstance(index, (int, list)) or index is None):
             raise TypeError(
-                f"Index argument must be an int, a list or None, got {type(image)}."
+                f"Index argument must be an int, a list or None, got {type(index)}."
             )
 
         if not mask.ndim <= image.ndim <= mask.ndim + 1:
@@ -109,27 +126,28 @@ class ImageProcessor:
         result = image.astype(np.float32)
         roi = result[mask == 1]
 
+        if roi.size == 0:
+            raise ValueError("Mask does not contain any ROI pixels (mask == 1).")
+
         is_single_feature = roi.ndim == 1
+        n_features = 1 if is_single_feature else roi.shape[1]
 
         if isinstance(index, int):
             index = [index]
 
-        if index:
-            if len(np.unique(index)) != len(index):
-                raise ValueError(f"Indicies must be unique. Got: {index}.")
-            if np.min(index) < 0:
-                raise ValueError(
-                    f"Found index: {np.min(index)}. Indicies must be "
-                    f"from range (0, {roi.ndim - 1}) (inclusive)."
-                )
-            if np.max(index) >= roi.ndim:
-                raise ValueError(
-                    f"Found index: {np.max(index)}. Indicies must be "
-                    f"from range (0, {roi.ndim - 1}) (inclusive)."
-                )
-
         if index is None:
-            index = range(roi.ndim)
+            index = list(range(n_features))
+        elif len(index) == 0:
+            return result
+        else:
+            if not all(isinstance(i, int) and not isinstance(i, bool) for i in index):
+                raise TypeError("All indices must be integers.")
+            if len(set(index)) != len(index):
+                raise ValueError(f"Indices must be unique. Got: {index}.")
+            if min(index) < 0 or max(index) >= n_features:
+                raise ValueError(
+                    f"Indices must be in range [0, {n_features - 1}]. Got: {index}."
+                )
 
         if is_single_feature:
             roi = roi.reshape(-1, 1)
@@ -148,9 +166,9 @@ class ImageProcessor:
         return scaler.fit_transform(feature)
 
     def _normalized_feature(
-        self, feature: np.ndarray, range: tuple[int, int]
+        self, feature: np.ndarray, feature_range: tuple[float, float]
     ) -> np.ndarray:
-        scaler = MinMaxScaler(feature_range=range)
+        scaler = MinMaxScaler(feature_range=feature_range)
         return scaler.fit_transform(feature)
 
     def _binned_feature(self, feature: np.ndarray, bins: int) -> np.ndarray:
@@ -158,16 +176,17 @@ class ImageProcessor:
         return discretizer.fit_transform(feature)
 
     def _clipped_feature(
-        self, feature: np.ndarray, clip: tuple[int, int] | tuple[float, float]
+        self,
+        feature: np.ndarray,
+        clip_range: tuple[float, float],
+        mode: Literal["value", "quantile"],
     ) -> np.ndarray:
-        if isinstance(clip[0], int):
-            feature = np.clip(feature, a_min=clip[0], a_max=clip[1])
+        if mode == "value":
+            return np.clip(feature, a_min=clip_range[0], a_max=clip_range[1])
 
-        if isinstance(clip[1], float):
-            n_cols = feature.shape[1]
-            for col in range(n_cols):
-                a_min = np.quantile(feature[:, col], clip[0])
-                a_max = np.quantile(feature[:, col], clip[1])
-                feature[:, col] = np.clip(feature[:, col], a_min=a_min, a_max=a_max)
-
-        return feature
+        result = feature.copy()
+        for col in range(result.shape[1]):
+            a_min = np.quantile(result[:, col], clip_range[0])
+            a_max = np.quantile(result[:, col], clip_range[1])
+            result[:, col] = np.clip(result[:, col], a_min=a_min, a_max=a_max)
+        return result
