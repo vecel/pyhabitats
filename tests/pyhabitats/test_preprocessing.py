@@ -82,7 +82,7 @@ def test_clip_works_with_absolute_range(processor, image_fixture, mask_fixture, 
     expected = image_fixture.copy()
     expected[mask_fixture == 1] = clipped_roi
 
-    result = processor.clip(image_fixture, mask_fixture, range=(2, 6))
+    result = processor.clip(image_fixture, mask_fixture, clip_range=(2, 6), mode="value")
 
     assert np.array_equal(result, expected)
 
@@ -98,7 +98,7 @@ def test_clip_works_with_quantile_range(processor, image_fixture, mask_fixture, 
     expected = image_fixture.copy()
     expected[mask_fixture == 1] = clipped_roi
 
-    result = processor.clip(image_fixture, mask_fixture, range=(0.1, 0.9))
+    result = processor.clip(image_fixture, mask_fixture, clip_range=(0.1, 0.9), mode="quantile")
 
     assert np.array_equal(result, expected)
 
