@@ -102,11 +102,11 @@ class HabitatsExtractor:
             )
 
         if isinstance(n_habitats, tuple):
-            if n_habitats[0] <= 0:
+            if n_habitats[0] <= 1:
                 raise ValueError(
                     f"First element of range provided with 'n_habitats' must "
-                    f"be positive. Got ({n_habitats[0]}, "
-                    f"{n_habitats[1]}) where {n_habitats[0]} <= 0."
+                    f"be greater than one. Got ({n_habitats[0]}, "
+                    f"{n_habitats[1]}) where {n_habitats[0]} <= 1."
                 )
             if n_habitats[0] >= n_habitats[1]:
                 raise ValueError(
