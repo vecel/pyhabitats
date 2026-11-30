@@ -35,7 +35,12 @@ class ImageProcessor:
         range: tuple[int, int] = (0, 1),
         index: int | list[int] | None = None,
     ) -> np.ndarray:
-        # add range checks
+        if range[0] >= range[1]:
+            raise ValueError(
+                f"Cannot normalize to invalid range ({range[0]}, {range[1]}). "
+                f"Range start must be less than end."
+            )
+
         return self._apply_processing(
             image, mask, index, lambda feature: self._normalized_feature(feature, range)
         )
@@ -49,28 +54,61 @@ class ImageProcessor:
         index: int | list[int] | None,
         method: Callable[[np.ndarray], np.ndarray],
     ) -> np.ndarray:
-        result = image.astype(np.float32)
+        if not isinstance(image, np.ndarray):
+            raise TypeError(f"Image argument must be a numpy array, got {type(image)}.")
 
+        if not isinstance(mask, np.ndarray):
+            raise TypeError(f"Mask argument must be a numpy array, got {type(image)}.")
+
+        if not (isinstance(index, (int, list)) or index is None):
+            raise TypeError(
+                f"Index argument must be an int, a list or None, got {type(image)}."
+            )
+
+        if not mask.ndim <= image.ndim <= mask.ndim + 1:
+            raise ValueError(
+                f"Image must have either same dimensions as mask or one more"
+                f", got image.ndim={image.ndim}, mask.ndim={mask.ndim}."
+            )
+
+        if image.ndim[: mask.ndim] != mask.shape:
+            raise ValueError(
+                f"Image shape {image.shape} does not match mask shape {mask.shape}."
+            )
+
+        result = image.astype(np.float32)
         roi = result[mask == 1]
+
+        is_single_feature = roi.ndim == 1
 
         if isinstance(index, int):
             index = [index]
 
         if index:
             if len(np.unique(index)) != len(index):
-                return
+                raise ValueError(f"Indicies must be unique. Got: {index}.")
             if np.min(index) < 0:
-                return
+                raise ValueError(
+                    f"Found index: {np.min(index)}. Indicies must be "
+                    f"from range (0, {roi.ndim - 1}) (inclusive)."
+                )
             if np.max(index) >= roi.ndim:
-                return
-
-        if roi.ndim == 1:
-            return method(image)
+                raise ValueError(
+                    f"Found index: {np.max(index)}. Indicies must be "
+                    f"from range (0, {roi.ndim - 1}) (inclusive)."
+                )
 
         if index is None:
             index = range(roi.ndim)
 
+        if is_single_feature:
+            roi = roi.reshape(-1, 1)
+
         roi[:, index] = method(roi[:, index])
+
+        if is_single_feature:
+            roi = roi.flatten()
+
         result[mask == 1] = roi
 
         return result
