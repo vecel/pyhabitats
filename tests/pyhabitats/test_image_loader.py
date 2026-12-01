@@ -134,7 +134,9 @@ def test_resamples_image_to_target_spacing(loader: ImageLoader, spaced_image: st
 def test_resamples_mask_preserving_binary_labels(loader: ImageLoader, binary_mask: str) -> None:
     result = loader.load_image(binary_mask, target_spacing=(1.0, 1.0, 1.0), is_mask=True)
     assert result.shape == (20, 20, 20)
+    assert result.dtype == np.uint8
     assert set(np.unique(result)).issubset({0, 1})
+    assert np.any(result == 1)
 
 @pytest.mark.parametrize("bad_spacing", [(1.0, 1.0), (0.0, 1.0, 1.0), (-1.0, 1.0, 1.0)])
 def test_raises_error_for_invalid_target_spacing(
@@ -147,3 +149,44 @@ def test_raises_error_for_invalid_target_spacing(
 def test_resamples_images_in_directory(loader: ImageLoader, directory: str) -> None:
     result = loader.load_image(directory, target_spacing=(0.5, 0.5, 0.5))
     assert result.shape == (8, 10, 12, 2)
+
+
+@pytest.fixture
+def ct_image(tmp_path) -> str:
+    file_path = tmp_path / "ct_image.nii"
+    arr = np.linspace(-1000.0, 500.0, 64, dtype=np.float32).reshape((4, 4, 4))
+    image = sitk.GetImageFromArray(arr)
+    image.SetSpacing((1.0, 1.0, 1.0))
+    sitk.WriteImage(image, str(file_path))
+    return str(file_path)
+
+
+def test_resamples_ct_with_rounding_and_negative_default(loader: ImageLoader, ct_image: str) -> None:
+    result = loader.load_image(
+        ct_image,
+        target_spacing=(0.7, 0.7, 0.7),
+        is_mask=False,
+        round_intensities=True,
+    )
+    assert np.all(result == np.round(result))
+    assert result.min() < 0.0
+
+
+def test_resample_uses_ceil_and_prevents_zero_dimension(loader: ImageLoader, tmp_path) -> None:
+    file_path = tmp_path / "thin_image.nii"
+    arr = np.ones((2, 5, 5), dtype=np.float32) * 50.0
+    image = sitk.GetImageFromArray(arr)
+    image.SetSpacing((1.0, 1.0, 1.0))
+    sitk.WriteImage(image, str(file_path))
+
+    result = loader.load_image(str(file_path), target_spacing=(2.0, 2.0, 10.0))
+    assert result.shape == (1, 3, 3)
+
+
+def test_resample_respects_explicit_default_value(loader: ImageLoader, spaced_image: str) -> None:
+    result = loader.load_image(
+        spaced_image,
+        target_spacing=(3.0, 3.0, 3.0),
+        default_value=-1024.0,
+    )
+    assert result.shape == (7, 7, 7)
