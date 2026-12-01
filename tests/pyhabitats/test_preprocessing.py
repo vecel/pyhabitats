@@ -188,3 +188,135 @@ def test_clip_invalid_arguments_raise(processor, image_fixture, mask_fixture, cl
 def test_discretize_invalid_bins_raises(processor, image_fixture, mask_fixture):
     with pytest.raises(ValueError):
         processor.discretize(image_fixture, mask_fixture, bins=1)
+
+@pytest.fixture
+def constant_3d_data() -> tuple[np.ndarray, np.ndarray]:
+    image = np.zeros((7, 7, 7), dtype=np.float32)
+    mask = np.zeros((7, 7, 7), dtype=np.uint8)
+    image[1:6, 1:6, 1:6] = 10.0
+    mask[1:6, 1:6, 1:6] = 1
+    return image, mask
+
+
+@pytest.fixture
+def checkerboard_3d_data() -> tuple[np.ndarray, np.ndarray]:
+    coords = np.indices((7, 7, 7))
+    image = ((coords[0] + coords[1] + coords[2]) % 2).astype(np.float32) * 100.0
+    mask = np.zeros((7, 7, 7), dtype=np.uint8)
+    mask[1:6, 1:6, 1:6] = 1
+    return image, mask
+
+
+def test_moving_window_default_features_output_shape(processor, constant_3d_data):
+    image, mask = constant_3d_data
+    result = processor.moving_window(image, mask, window_size=3)
+    assert result.shape == (*mask.shape, 6)
+    assert result.dtype == np.float32
+
+
+@pytest.mark.parametrize("window_size", [3, 5, (3, 3, 3), (5, 5, 5)])
+def test_moving_window_accepts_int_and_tuple_window_sizes(processor, constant_3d_data, window_size):
+    image, mask = constant_3d_data
+    result = processor.moving_window(image, mask, window_size=window_size, features=["firstorder_mean"])
+    assert result.shape == (*mask.shape, 1)
+
+
+def test_moving_window_preserves_zero_background(processor, checkerboard_3d_data):
+    image, mask = checkerboard_3d_data
+    result = processor.moving_window(image, mask, window_size=3)
+    assert np.all(result[mask == 0] == 0.0)
+
+
+def test_moving_window_constant_roi_firstorder_and_ngtdm(processor, constant_3d_data):
+    image, mask = constant_3d_data
+    features = [
+        "firstorder_mean", "firstorder_variance", "firstorder_median", "firstorder_mad",
+        "firstorder_entropy", "firstorder_uniformity", "ngtdm_coarseness",
+        "ngtdm_contrast", "ngtdm_busyness", "ngtdm_complexity", "ngtdm_strength",
+    ]
+    center = processor.moving_window(image, mask, window_size=3, features=features)[3, 3, 3]
+    expected = [10.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1e6, 0.0, 0.0, 0.0, 0.0]
+    assert np.allclose(center, expected)
+
+
+def test_moving_window_separates_constant_and_textured_regions(
+    processor, constant_3d_data, checkerboard_3d_data
+):
+    features = ["firstorder_entropy", "ngtdm_coarseness", "ngtdm_contrast", "ngtdm_complexity"]
+    const_center = processor.moving_window(*constant_3d_data, window_size=3, features=features)[3, 3, 3]
+    tex_center = processor.moving_window(*checkerboard_3d_data, window_size=3, features=features)[3, 3, 3]
+
+    assert tex_center[0] > const_center[0] 
+    assert tex_center[1] < const_center[1] 
+    assert tex_center[2] > const_center[2] 
+    assert tex_center[3] > const_center[3] 
+
+@pytest.mark.parametrize("bad_window", [0, -3, 2, 4, True, (3, 3), (3, 4, 3)])
+def test_moving_window_raises_error_for_invalid_window_size(processor, constant_3d_data, bad_window):
+    with pytest.raises(ValueError):
+        processor.moving_window(*constant_3d_data, window_size=bad_window)
+
+
+def test_moving_window_raises_error_for_invalid_inputs(processor, constant_3d_data):
+    image, _ = constant_3d_data
+    with pytest.raises(ValueError, match="features list cannot be empty"):
+        processor.moving_window(*constant_3d_data, features=[])
+    with pytest.raises(ValueError, match="Unsupported features"):
+        processor.moving_window(*constant_3d_data, features=["unknown_feature"])
+    with pytest.raises(ValueError, match="Mask does not contain any ROI pixels"):
+        processor.moving_window(image, np.zeros_like(image, dtype=np.uint8))
+    with pytest.raises(ValueError, match="does not match mask shape"):
+        processor.moving_window(image, np.ones((5, 5, 5), dtype=np.uint8))
+
+def test_moving_window_multichannel_output_and_values(
+    processor, constant_3d_data, checkerboard_3d_data
+):
+    const_img, mask = constant_3d_data
+    tex_img, _ = checkerboard_3d_data
+    multi_img = np.stack([const_img, tex_img], axis=-1)
+
+    features = ["firstorder_entropy", "ngtdm_coarseness"]
+    result = processor.moving_window(multi_img, mask, window_size=3, features=features)
+
+    assert result.shape == (*mask.shape, 4)
+
+    single_const = processor.moving_window(const_img, mask, window_size=3, features=features)
+    single_tex = processor.moving_window(tex_img, mask, window_size=3, features=features)
+
+    assert np.allclose(result[..., :2], single_const)
+    assert np.allclose(result[..., 2:], single_tex)
+
+
+def test_moving_window_multichannel_with_index(
+    processor, constant_3d_data, checkerboard_3d_data
+):
+    const_img, mask = constant_3d_data
+    tex_img, _ = checkerboard_3d_data
+    multi_img = np.stack([const_img, tex_img, const_img], axis=-1)
+
+    features = ["firstorder_mean", "firstorder_entropy"]
+
+    res_single_idx = processor.moving_window(multi_img, mask, window_size=3, features=features, index=1)
+    assert res_single_idx.shape == (*mask.shape, 2)
+    assert np.allclose(res_single_idx, processor.moving_window(tex_img, mask, window_size=3, features=features))
+
+    res_list_idx = processor.moving_window(multi_img, mask, window_size=3, features=features, index=[0, 2])
+    assert res_list_idx.shape == (*mask.shape, 4)
+    assert np.allclose(res_list_idx[..., :2], res_list_idx[..., 2:])
+
+
+@pytest.mark.parametrize("bad_index", [-1, 2, [], [0, 0], [0, 5], True, [True]])
+def test_moving_window_invalid_index_raises(processor, constant_3d_data, bad_index):
+    image, mask = constant_3d_data
+    multi_img = np.stack([image, image], axis=-1)
+
+    with pytest.raises((ValueError, TypeError)):
+        processor.moving_window(multi_img, mask, window_size=3, index=bad_index)
+
+
+def test_moving_window_invalid_ndim_raises(processor, constant_3d_data):
+    image, mask = constant_3d_data
+    image_5d = image[..., None, None]
+
+    with pytest.raises(ValueError, match="same dimensions as mask or one more"):
+        processor.moving_window(image_5d, mask, window_size=3)
