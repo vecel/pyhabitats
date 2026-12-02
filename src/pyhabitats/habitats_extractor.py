@@ -32,6 +32,7 @@ class HabitatsExtractor:
         algorithm: Literal["kmeans", "gmm"],
         criterion: Literal["calinski-harabasz", "silhouette", "aic", "bic"]
         | None = None,
+        random_state: int | None = None,
     ) -> np.ndarray:
         """Identifies habitats in image.
 
@@ -130,7 +131,7 @@ class HabitatsExtractor:
         self._check_image_and_mask_compatibility(image, mask)
 
         X = self._extract_image_features(image, mask)
-        _, model = self._fit_model(X, n_habitats, algorithm, criterion)
+        _, model = self._fit_model(X, n_habitats, algorithm, criterion, random_state)
         habitats = self._predict_habitats(X, model, mask)
 
         return habitats
@@ -155,14 +156,22 @@ class HabitatsExtractor:
         self, image: np.ndarray, mask: np.ndarray
     ) -> np.ndarray:
         n_features = image.shape[-1] if image.ndim > mask.ndim else 1
-        return image[mask == 1].reshape(-1, n_features)
+        roi = image[mask == 1]
+        if roi.size == 0:
+            raise ValueError("Mask does not contain any ROI pixels (mask == 1).")
+        return roi.reshape(-1, n_features).astype(np.float64)
 
     def _fit_model(
-        self, X: np.ndarray, n_habitats: tuple[int, int], algorithm: str, scoring: str
+        self,
+        X: np.ndarray,
+        n_habitats: int | tuple[int, int],
+        algorithm: str,
+        scoring: str | None,
+        random_state: int | None = None,
     ) -> tuple[int, KMeans | GaussianMixture]:
 
         if isinstance(n_habitats, int):
-            model = self._build_model(algorithm, n_habitats)
+            model = self._build_model(algorithm, n_habitats, random_state)
             model.fit_predict(X)
             return n_habitats, model
 
@@ -170,16 +179,16 @@ class HabitatsExtractor:
         scores = {}
         for k in range(n_habitats[0], n_habitats[1] + 1):
             logger.info(f"Fitting model with k={k}")
-            model = self._build_model(algorithm, k)
+            model = self._build_model(algorithm, k, random_state)
             labels = model.fit_predict(X)
 
-            scores[k] = self._score_model(model, scoring, X, labels)
+            scores[k] = self._score_model(model, scoring, X, labels, random_state)
             models[k] = model
 
         lower_better = scoring in ("aic", "bic")
 
         df = pd.DataFrame(data=scores.items(), columns=["k", scoring])
-        df.sort_values(by=scoring, ascending=lower_better, inplace=True)
+        df = df.sort_values(by=scoring, ascending=lower_better)
 
         best_k = df["k"].iloc[0]
 
@@ -195,12 +204,14 @@ class HabitatsExtractor:
         habitats[mask == 1] = labels + 1
         return habitats
 
-    def _build_model(self, algorithm: str, k: int) -> KMeans | GaussianMixture:
+    def _build_model(
+        self, algorithm: str, k: int, random_state: int | None = None
+    ) -> KMeans | GaussianMixture:
         if algorithm == "kmeans":
-            return KMeans(n_clusters=k)
+            return KMeans(n_clusters=k, random_state=random_state)
 
         if algorithm == "gmm":
-            return GaussianMixture(n_components=k)
+            return GaussianMixture(n_components=k, random_state=random_state)
 
     def _score_model(
         self,
@@ -208,11 +219,12 @@ class HabitatsExtractor:
         scoring: str,
         X: np.ndarray,
         labels: np.ndarray,
+        random_state: int | None = None,
     ) -> float:
         if scoring == "calinski-harabasz":
             return calinski_harabasz_score(X, labels)
         if scoring == "silhouette":
-            return silhouette_score(X, labels)
+            return silhouette_score(X, labels, random_state=random_state)
         if scoring == "aic":
             return model.aic(X)
         if scoring == "bic":
