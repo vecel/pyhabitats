@@ -30,7 +30,6 @@ HABITAT_CMAP = ListedColormap([
 ])
 
 def align_labels_to_gt(pred: np.ndarray, gt: np.ndarray) -> np.ndarray:
-    """Dopasowuje numery klastrów z pred do etykiet w gt (algorytm węgierski)."""
     pred_labels = [int(x) for x in np.unique(pred) if x > 0]
     gt_labels = [int(x) for x in np.unique(gt) if x > 0]
 
