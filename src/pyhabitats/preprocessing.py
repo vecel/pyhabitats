@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import Literal
 
 import numpy as np
 from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, StandardScaler

@@ -6,7 +6,7 @@ data.
 """
 
 import logging
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -32,6 +32,7 @@ class HabitatsExtractor:
         algorithm: Literal["kmeans", "gmm"],
         criterion: Literal["calinski-harabasz", "silhouette", "aic", "bic"]
         | None = None,
+        **kwargs: dict[str, Any],
     ) -> np.ndarray:
         """Identifies habitats in image.
 
@@ -130,7 +131,7 @@ class HabitatsExtractor:
         self._check_image_and_mask_compatibility(image, mask)
 
         X = self._extract_image_features(image, mask)
-        _, model = self._fit_model(X, n_habitats, algorithm, criterion)
+        _, model = self._fit_model(X, n_habitats, algorithm, criterion, **kwargs)
         habitats = self._predict_habitats(X, model, mask)
 
         return habitats
@@ -158,11 +159,16 @@ class HabitatsExtractor:
         return image[mask == 1].reshape(-1, n_features)
 
     def _fit_model(
-        self, X: np.ndarray, n_habitats: tuple[int, int], algorithm: str, scoring: str
+        self,
+        X: np.ndarray,
+        n_habitats: tuple[int, int],
+        algorithm: str,
+        scoring: str,
+        **kwargs: dict[str, Any],
     ) -> tuple[int, KMeans | GaussianMixture]:
 
         if isinstance(n_habitats, int):
-            model = self._build_model(algorithm, n_habitats)
+            model = self._build_model(algorithm, n_habitats, **kwargs)
             model.fit_predict(X)
             return n_habitats, model
 
@@ -170,7 +176,7 @@ class HabitatsExtractor:
         scores = {}
         for k in range(n_habitats[0], n_habitats[1] + 1):
             logger.info(f"Fitting model with k={k}")
-            model = self._build_model(algorithm, k)
+            model = self._build_model(algorithm, k, **kwargs)
             labels = model.fit_predict(X)
 
             scores[k] = self._score_model(model, scoring, X, labels)
@@ -195,12 +201,14 @@ class HabitatsExtractor:
         habitats[mask == 1] = labels + 1
         return habitats
 
-    def _build_model(self, algorithm: str, k: int) -> KMeans | GaussianMixture:
+    def _build_model(
+        self, algorithm: str, k: int, **kwargs: dict[str, Any]
+    ) -> KMeans | GaussianMixture:
         if algorithm == "kmeans":
-            return KMeans(n_clusters=k)
+            return KMeans(n_clusters=k, **kwargs)
 
         if algorithm == "gmm":
-            return GaussianMixture(n_components=k)
+            return GaussianMixture(n_components=k, **kwargs)
 
     def _score_model(
         self,
