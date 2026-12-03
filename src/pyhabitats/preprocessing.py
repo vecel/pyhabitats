@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import Literal
 
 import numpy as np
 from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, StandardScaler
@@ -95,8 +96,8 @@ class ImageProcessor:
         self,
         image: np.ndarray,
         mask: np.ndarray,
+        features: list[str],
         window_size: int | tuple[int, ...] = 3,
-        features: list[str] | None = None,
         bins: int = 32,
         index: int | list[int] | None = None,
     ) -> np.ndarray:
@@ -130,24 +131,6 @@ class ImageProcessor:
             raise ValueError(
                 f"All window_size dimensions must be positive odd integers, got {window_shape}."
             )
-
-        firstorder_supported = {
-            "firstorder_mean",
-            "firstorder_variance",
-            "firstorder_median",
-            "firstorder_mad",
-            "firstorder_energy",
-            "firstorder_entropy",
-            "firstorder_uniformity",
-        }
-        ngtdm_supported = {
-            "ngtdm_coarseness",
-            "ngtdm_contrast",
-            "ngtdm_busyness",
-            "ngtdm_complexity",
-            "ngtdm_strength",
-        }
-        supported = firstorder_supported | ngtdm_supported
 
         if features is None:
             features = ["firstorder_entropy", *sorted(self.NGTDM_FEATURES)]

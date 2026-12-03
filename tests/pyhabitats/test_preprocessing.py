@@ -207,34 +207,34 @@ def checkerboard_3d_data() -> tuple[np.ndarray, np.ndarray]:
     return image, mask
 
 
-def test_moving_window_default_features_output_shape(processor, constant_3d_data):
+def test_moving_window_returns_expected_shape_and_dtype(processor, constant_3d_data):
     image, mask = constant_3d_data
-    result = processor.moving_window(image, mask, window_size=3)
+    features = ["firstorder_entropy", *sorted(processor.NGTDM_FEATURES)]
+    result = processor.moving_window(image, mask, features=features, window_size=3)
     assert result.shape == (*mask.shape, 6)
     assert result.dtype == np.float32
-
 
 @pytest.mark.parametrize("window_size", [3, 5, (3, 3, 3), (5, 5, 5)])
 def test_moving_window_accepts_int_and_tuple_window_sizes(processor, constant_3d_data, window_size):
     image, mask = constant_3d_data
-    result = processor.moving_window(image, mask, window_size=window_size, features=["firstorder_mean"])
+    result = processor.moving_window(image, mask, features=["firstorder_mean"], window_size=window_size)
     assert result.shape == (*mask.shape, 1)
 
 
 def test_moving_window_preserves_zero_background(processor, checkerboard_3d_data):
     image, mask = checkerboard_3d_data
-    result = processor.moving_window(image, mask, window_size=3)
+    result = processor.moving_window(image, mask, features=["firstorder_entropy"], window_size=3)
     assert np.all(result[mask == 0] == 0.0)
 
 
-def test_moving_window_constant_roi_firstorder_and_ngtdm(processor, constant_3d_data):
+def test_moving_window_computes_expected_values_for_constant_roi(processor, constant_3d_data):
     image, mask = constant_3d_data
     features = [
         "firstorder_mean", "firstorder_variance", "firstorder_median", "firstorder_mad",
         "firstorder_entropy", "firstorder_uniformity", "ngtdm_coarseness",
         "ngtdm_contrast", "ngtdm_busyness", "ngtdm_complexity", "ngtdm_strength",
     ]
-    center = processor.moving_window(image, mask, window_size=3, features=features)[3, 3, 3]
+    center = processor.moving_window(image, mask, features=features, window_size=3)[3, 3, 3]
     expected = [10.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1e6, 0.0, 0.0, 0.0, 0.0]
     assert np.allclose(center, expected)
 
@@ -243,19 +243,29 @@ def test_moving_window_separates_constant_and_textured_regions(
     processor, constant_3d_data, checkerboard_3d_data
 ):
     features = ["firstorder_entropy", "ngtdm_coarseness", "ngtdm_contrast", "ngtdm_complexity"]
-    const_center = processor.moving_window(*constant_3d_data, window_size=3, features=features)[3, 3, 3]
-    tex_center = processor.moving_window(*checkerboard_3d_data, window_size=3, features=features)[3, 3, 3]
-
+    const_center = processor.moving_window(*constant_3d_data, features=features, window_size=3)[3, 3, 3]
+    tex_center = processor.moving_window(*checkerboard_3d_data, features=features, window_size=3)[3, 3, 3]
+    
     assert tex_center[0] > const_center[0] 
     assert tex_center[1] < const_center[1] 
     assert tex_center[2] > const_center[2] 
     assert tex_center[3] > const_center[3] 
 
-@pytest.mark.parametrize("bad_window", [0, -3, 2, 4, True, (3, 3), (3, 4, 3)])
-def test_moving_window_raises_error_for_invalid_window_size(processor, constant_3d_data, bad_window):
-    with pytest.raises(ValueError):
-        processor.moving_window(*constant_3d_data, window_size=bad_window)
-
+@pytest.mark.parametrize(
+    "bad_window,expected_match",
+    [
+        (0, "positive odd integers"),
+        (-3, "positive odd integers"),
+        (2, "positive odd integers"),
+        (4, "positive odd integers"),
+        (True, "window_size must be an int or a tuple"),
+        ((3, 3), "window_size must be an int or a tuple"),
+        ((3, 4, 3), "positive odd integers"),
+    ],
+)
+def test_moving_window_raises_error_for_invalid_window_size(processor, constant_3d_data, bad_window, expected_match):
+    with pytest.raises(ValueError, match=expected_match):
+        processor.moving_window(*constant_3d_data, features=["firstorder_mean"], window_size=bad_window)
 
 def test_moving_window_raises_error_for_invalid_inputs(processor, constant_3d_data):
     image, _ = constant_3d_data
@@ -264,11 +274,11 @@ def test_moving_window_raises_error_for_invalid_inputs(processor, constant_3d_da
     with pytest.raises(ValueError, match="Unsupported features"):
         processor.moving_window(*constant_3d_data, features=["unknown_feature"])
     with pytest.raises(ValueError, match="Mask does not contain any ROI pixels"):
-        processor.moving_window(image, np.zeros_like(image, dtype=np.uint8))
+        processor.moving_window(image, np.zeros_like(image, dtype=np.uint8), features=["firstorder_mean"])
     with pytest.raises(ValueError, match="does not match mask shape"):
-        processor.moving_window(image, np.ones((5, 5, 5), dtype=np.uint8))
+        processor.moving_window(image, np.ones((5, 5, 5), dtype=np.uint8), features=["firstorder_mean"])
 
-def test_moving_window_multichannel_output_and_values(
+def test_moving_window_computes_multichannel_features_independently(
     processor, constant_3d_data, checkerboard_3d_data
 ):
     const_img, mask = constant_3d_data
@@ -276,18 +286,18 @@ def test_moving_window_multichannel_output_and_values(
     multi_img = np.stack([const_img, tex_img], axis=-1)
 
     features = ["firstorder_entropy", "ngtdm_coarseness"]
-    result = processor.moving_window(multi_img, mask, window_size=3, features=features)
+    result = processor.moving_window(multi_img, mask, features=features, window_size=3)
 
     assert result.shape == (*mask.shape, 4)
 
-    single_const = processor.moving_window(const_img, mask, window_size=3, features=features)
-    single_tex = processor.moving_window(tex_img, mask, window_size=3, features=features)
+    single_const = processor.moving_window(const_img, mask, features=features, window_size=3)
+    single_tex = processor.moving_window(tex_img, mask, features=features, window_size=3)
 
     assert np.allclose(result[..., :2], single_const)
     assert np.allclose(result[..., 2:], single_tex)
 
 
-def test_moving_window_multichannel_with_index(
+def test_moving_window_processes_selected_channels_with_index(
     processor, constant_3d_data, checkerboard_3d_data
 ):
     const_img, mask = constant_3d_data
@@ -296,27 +306,39 @@ def test_moving_window_multichannel_with_index(
 
     features = ["firstorder_mean", "firstorder_entropy"]
 
-    res_single_idx = processor.moving_window(multi_img, mask, window_size=3, features=features, index=1)
+    res_single_idx = processor.moving_window(multi_img, mask, features=features, window_size=3, index=1)
     assert res_single_idx.shape == (*mask.shape, 2)
-    assert np.allclose(res_single_idx, processor.moving_window(tex_img, mask, window_size=3, features=features))
+    assert np.allclose(res_single_idx, processor.moving_window(tex_img, mask, features=features, window_size=3))
 
-    res_list_idx = processor.moving_window(multi_img, mask, window_size=3, features=features, index=[0, 2])
+    res_list_idx = processor.moving_window(multi_img, mask, features=features, window_size=3, index=[0, 2])
     assert res_list_idx.shape == (*mask.shape, 4)
     assert np.allclose(res_list_idx[..., :2], res_list_idx[..., 2:])
 
 
-@pytest.mark.parametrize("bad_index", [-1, 2, [], [0, 0], [0, 5], True, [True]])
-def test_moving_window_invalid_index_raises(processor, constant_3d_data, bad_index):
+@pytest.mark.parametrize(
+    "bad_index,expected_exc,expected_match",
+    [
+        (-1, ValueError, "Indices must be in range"),
+        (2, ValueError, "Indices must be in range"),
+        ([], ValueError, "Index list cannot be empty"),
+        ([0, 0], ValueError, "Indices must be unique"),
+        ([0, 5], ValueError, "Indices must be in range"),
+        (True, TypeError, "Index argument must be an int, a list or None"),
+        ([True], TypeError, "All indices must be integers"),
+    ],
+)
+def test_moving_window_raises_error_for_invalid_index(
+    processor, constant_3d_data, bad_index, expected_exc, expected_match
+):
     image, mask = constant_3d_data
     multi_img = np.stack([image, image], axis=-1)
 
-    with pytest.raises((ValueError, TypeError)):
-        processor.moving_window(multi_img, mask, window_size=3, index=bad_index)
+    with pytest.raises(expected_exc, match=expected_match):
+        processor.moving_window(multi_img, mask, features=["firstorder_mean"], window_size=3, index=bad_index)
 
-
-def test_moving_window_invalid_ndim_raises(processor, constant_3d_data):
+def test_moving_window_raises_error_for_invalid_ndim(processor, constant_3d_data):
     image, mask = constant_3d_data
     image_5d = image[..., None, None]
 
     with pytest.raises(ValueError, match="same dimensions as mask or one more"):
-        processor.moving_window(image_5d, mask, window_size=3)
+        processor.moving_window(image_5d, mask, features=["firstorder_mean"], window_size=3)
