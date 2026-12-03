@@ -48,6 +48,27 @@ def directory(request, tmp_path: pytest.TempPathFactory) -> str:
 
     return str(directory)
 
+@pytest.fixture
+def spaced_image(tmp_path: pytest.TempPathFactory) -> str:
+    file_path = tmp_path / "spaced_image.nii"
+    
+    image = sitk.Image((10, 10, 10), sitk.sitkFloat32)
+    image.SetSpacing((2.0, 2.0, 2.0))
+    sitk.WriteImage(image, str(file_path))
+    
+    return str(file_path)
+
+@pytest.fixture
+def binary_mask(tmp_path: pytest.TempPathFactory) -> str:
+    file_path = tmp_path / "binary_mask.nii"
+    
+    arr = np.zeros((10, 10, 10), dtype=np.uint8)
+    arr[2:8, 2:8, 2:8] = 1
+    image = sitk.GetImageFromArray(arr)
+    image.SetSpacing((2.0, 2.0, 2.0))
+    sitk.WriteImage(image, str(file_path))
+    
+    return str(file_path)
 
 def test_raises_error_when_file_does_not_exist(loader: ImageLoader, tmp_path: pytest.TempPathFactory) -> None:
     missing_path = tmp_path / "does_not_exist.jpg"
@@ -105,3 +126,74 @@ def test_stacks_3d_images_into_4d_when_loading_from_directory(loader, directory)
 def test_raises_error_when_images_in_directory_differ_in_shape(loader, directory):
     with pytest.raises(ValueError, match="All input images must have the same shape. Found shapes: \\(10, 20\\), \\(5, 5\\)."):
         loader.load_image(directory)
+
+def test_resamples_image_to_target_spacing(loader: ImageLoader, spaced_image: str) -> None:
+    result = loader.load_image(spaced_image, target_spacing=(1.0, 1.0, 1.0))
+    assert result.shape == (20, 20, 20)
+
+def test_resamples_mask_preserving_binary_labels(loader: ImageLoader, binary_mask: str) -> None:
+    result = loader.load_image(binary_mask, target_spacing=(1.0, 1.0, 1.0), is_mask=True)
+    assert result.shape == (20, 20, 20)
+    assert result.dtype == np.uint8
+    assert set(np.unique(result)).issubset({0, 1})
+    assert np.any(result == 1)
+
+@pytest.mark.parametrize(
+    "bad_spacing,expected_match",
+    [
+        ((1.0, 1.0), "target_spacing length must match image dimension."),
+        ((0.0, 1.0, 1.0), "All values in target_spacing must be greater than 0."),
+        ((-1.0, 1.0, 1.0), "All values in target_spacing must be greater than 0."),
+    ],
+)
+def test_raises_error_for_invalid_target_spacing(
+    loader: ImageLoader, spaced_image: str, bad_spacing: tuple[float, ...], expected_match: str,
+) -> None:
+    with pytest.raises(ValueError, match=expected_match):
+        loader.load_image(spaced_image, target_spacing=bad_spacing)
+
+@pytest.mark.parametrize("directory", [2 * [(4, 5, 6)]], indirect=True)
+def test_resamples_images_in_directory(loader: ImageLoader, directory: str) -> None:
+    result = loader.load_image(directory, target_spacing=(0.5, 0.5, 0.5))
+    assert result.shape == (8, 10, 12, 2)
+
+
+@pytest.fixture
+def ct_image(tmp_path) -> str:
+    file_path = tmp_path / "ct_image.nii"
+    arr = np.linspace(-1000.0, 500.0, 64, dtype=np.float32).reshape((4, 4, 4))
+    image = sitk.GetImageFromArray(arr)
+    image.SetSpacing((1.0, 1.0, 1.0))
+    sitk.WriteImage(image, str(file_path))
+    return str(file_path)
+
+
+def test_resamples_ct_with_rounding_and_negative_default(loader: ImageLoader, ct_image: str) -> None:
+    result = loader.load_image(
+        ct_image,
+        target_spacing=(0.7, 0.7, 0.7),
+        is_mask=False,
+        round_intensities=True,
+    )
+    assert np.all(result == np.round(result))
+    assert result.min() < 0.0
+
+
+def test_resample_uses_ceil_and_prevents_zero_dimension(loader: ImageLoader, tmp_path) -> None:
+    file_path = tmp_path / "thin_image.nii"
+    arr = np.ones((2, 5, 5), dtype=np.float32) * 50.0
+    image = sitk.GetImageFromArray(arr)
+    image.SetSpacing((1.0, 1.0, 1.0))
+    sitk.WriteImage(image, str(file_path))
+
+    result = loader.load_image(str(file_path), target_spacing=(2.0, 2.0, 10.0))
+    assert result.shape == (1, 3, 3)
+
+
+def test_resample_respects_explicit_default_value(loader: ImageLoader, spaced_image: str) -> None:
+    result = loader.load_image(
+        spaced_image,
+        target_spacing=(3.0, 3.0, 3.0),
+        default_value=-1024.0,
+    )
+    assert result.shape == (7, 7, 7)

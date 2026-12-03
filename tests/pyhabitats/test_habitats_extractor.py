@@ -57,7 +57,7 @@ def test_raises_type_error_when_habitats_number_has_invalid_type(extractor, imag
         )
 
 def test_raises_value_error_when_n_habitats_range_starts_with_zero(extractor, image_fixture, mask_fixture):
-    with pytest.raises(ValueError, match="First element of range provided with 'n_habitats' must be positive."):
+    with pytest.raises(ValueError, match="First element of range provided with 'n_habitats' must be greater than one."):
         extractor.execute(
             image=image_fixture,
             mask=mask_fixture,
