@@ -5,16 +5,18 @@ for extracting radiomic features for provided image and habitats mask.
 """
 
 import logging
+
 import numpy as np
 import pandas as pd
 import pysera
 
 logger = logging.getLogger(__name__)
 
+
 class FeaturesExtractor:
     """Radiomic features extractor using PySERA.
 
-    Utilizes PySERA to compute features for different habitats 
+    Utilizes PySERA to compute features for different habitats
     defined by the input mask, aggregating the results into a single dataset.
 
     Args:
@@ -48,10 +50,9 @@ class FeaturesExtractor:
                 columns.
         """
 
-        
         habitat_ids = np.unique(mask)
-        habitat_ids = habitat_ids[habitat_ids > 0] 
-        
+        habitat_ids = habitat_ids[habitat_ids > 0]
+
         if len(habitat_ids) == 0:
             raise ValueError("Mask does not contain ROI.")
 
@@ -59,29 +60,29 @@ class FeaturesExtractor:
         for h_id in habitat_ids:
             habitat_features = self._extract_single_habitat(image, mask, h_id)
             results.append(habitat_features)
-            
+
         df = pd.DataFrame(results)
-        
+
         if not df.empty and "habitat_id" in df.columns:
             cols = ["habitat_id"] + [c for c in df.columns if c != "habitat_id"]
             df = df[cols]
-            
+
         return df
 
-    def _extract_single_habitat(self, image: np.ndarray, mask: np.ndarray, habitat_id: int) -> dict:
+    def _extract_single_habitat(
+        self, image: np.ndarray, mask: np.ndarray, habitat_id: int
+    ) -> dict:
         """Extracts features for a single habitat identified by habitat_id."""
-        
+
         h_mask_np = (mask == habitat_id).astype(np.uint8)
-        
+
         try:
             result = pysera.process_batch(
-                image_input=image,
-                mask_input=h_mask_np,
-                **self.params
+                image_input=image, mask_input=h_mask_np, **self.params
             )
 
-            features = result.get('features_extracted', {})
-            
+            features = result.get("features_extracted", {})
+
             if isinstance(features, list) and len(features) > 0:
                 features = features[0]
 
@@ -91,12 +92,14 @@ class FeaturesExtractor:
                 features = features.iloc[0].to_dict()
 
             if not isinstance(features, dict):
-                logger.warning(f"PySERA failed for habitat {habitat_id}, returned status: {features}")
+                logger.warning(
+                    f"PySERA failed for habitat {habitat_id}, returned status: {features}"
+                )
                 return {"habitat_id": habitat_id}
-                
+
             features["habitat_id"] = habitat_id
             return features
-            
+
         except (ValueError, ArithmeticError, RuntimeError) as e:
             logger.warning(f"Failed to extract features for habitat {habitat_id}: {e}")
             return {"habitat_id": habitat_id}

@@ -1,8 +1,9 @@
 from collections.abc import Callable
+from typing import Literal
 
 import numpy as np
 from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, StandardScaler
-from typing import Literal
+
 
 class ImageProcessor:
     def clip_to_mask(self, image: np.ndarray, mask: np.ndarray) -> np.ndarray:
