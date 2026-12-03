@@ -8,6 +8,10 @@ wheels/
 .coverage
 __marimo__/
 
+# Sensitive patients data
+experiments/data/
+experiments/results/
+
 # Virtual environments
 .venv
 
