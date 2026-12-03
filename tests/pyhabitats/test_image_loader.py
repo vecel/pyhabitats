@@ -138,11 +138,18 @@ def test_resamples_mask_preserving_binary_labels(loader: ImageLoader, binary_mas
     assert set(np.unique(result)).issubset({0, 1})
     assert np.any(result == 1)
 
-@pytest.mark.parametrize("bad_spacing", [(1.0, 1.0), (0.0, 1.0, 1.0), (-1.0, 1.0, 1.0)])
+@pytest.mark.parametrize(
+    "bad_spacing,expected_match",
+    [
+        ((1.0, 1.0), "target_spacing length must match image dimension."),
+        ((0.0, 1.0, 1.0), "All values in target_spacing must be greater than 0."),
+        ((-1.0, 1.0, 1.0), "All values in target_spacing must be greater than 0."),
+    ],
+)
 def test_raises_error_for_invalid_target_spacing(
-    loader: ImageLoader, spaced_image: str, bad_spacing: tuple[float, ...]
+    loader: ImageLoader, spaced_image: str, bad_spacing: tuple[float, ...], expected_match: str,
 ) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=expected_match):
         loader.load_image(spaced_image, target_spacing=bad_spacing)
 
 @pytest.mark.parametrize("directory", [2 * [(4, 5, 6)]], indirect=True)
