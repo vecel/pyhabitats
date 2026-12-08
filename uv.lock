@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.11.*"
 resolution-markers = [
     "sys_platform == 'win32'",
@@ -914,7 +914,6 @@ dependencies = [
     { name = "pytest-cov" },
     { name = "scikit-learn" },
     { name = "simpleitk" },
-    { name = "tqdm" },
 ]
 
 [package.dev-dependencies]
@@ -927,6 +926,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-mock" },
+    { name = "tqdm" },
     { name = "zensical" },
 ]
 
@@ -938,7 +938,6 @@ requires-dist = [
     { name = "pytest-cov" },
     { name = "scikit-learn" },
     { name = "simpleitk" },
-    { name = "tqdm", specifier = ">=4.70.1" },
 ]
 
 [package.metadata.requires-dev]
@@ -951,6 +950,7 @@ dev = [
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-mock", specifier = ">=3.16.0" },
+    { name = "tqdm", specifier = ">=4.70.1" },
     { name = "zensical", specifier = ">=0.0.74" },
 ]
 

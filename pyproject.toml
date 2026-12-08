@@ -22,7 +22,6 @@ dependencies = [
     "scikit-learn",
     "simpleitk",
     "pysera",
-    "tqdm>=4.70.1",
 ]
 
 [project.scripts]
@@ -41,7 +40,7 @@ update_changelog_on_bump = true
 breaking_change_exclamation_in_title = true
 
 [tool.ruff]
-extend-exclude = ["tests", "app/"]
+extend-exclude = ["tests", "app/", "benchmarks/"]
 
 [tool.ruff.lint]
 extend-select = ["ANN"]
@@ -62,6 +61,7 @@ dev = [
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",
     "pytest-mock>=3.16.0",
+    "tqdm>=4.70.1",
     "zensical>=0.0.74",
 ]
 
