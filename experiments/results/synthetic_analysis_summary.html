@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/favicon.ico" />
+    <!-- Preload is necessary because we show these images when we disconnect from the server,
+    but at that point we cannot load these images from the server -->
+    <link rel="preload" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/gradient-yHQUC_QB.png" as="image" />
+    <link rel="preload" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/noise-60BoTA8O.png" as="image" />
+    <!-- Preload the fonts -->
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/Lora-VariableFont_wght-CZceb_kH.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/PTSans-Regular-Bam3NpBI.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/PTSans-Bold-C_DwAp7Z.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/FiraMono-Regular-CEsLFVD9.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/FiraMono-Medium-D5MAsWEG.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/FiraMono-Bold-C6PDArdf.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="a marimo app" />
+    <link rel="apple-touch-icon" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/apple-touch-icon.png" />
+    <link rel="manifest" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/manifest.json" />
+
+    <script data-marimo="true">
+      function __resizeIframe(obj) {
+        const scrollbarHeight = 20; // Max between windows, mac, and linux
+
+        function setHeight() {
+          // Guard against race condition where iframe isn't ready
+          if (!obj.contentWindow?.document?.documentElement) {
+            return;
+          }
+          const element = obj.contentWindow.document.documentElement;
+          // If there is no vertical scrollbar, we don't need to resize the iframe
+          if (element.scrollHeight === element.clientHeight) {
+            return;
+          }
+
+          // Create a new height that includes the scrollbar height if it's visible
+          const hasHorizontalScrollbar = element.scrollWidth > element.clientWidth;
+          const newHeight = element.scrollHeight + (hasHorizontalScrollbar ? scrollbarHeight : 0);
+
+          // Only update the height if it's different from the current height
+          if (obj.style.height !== `${newHeight}px`) {
+            obj.style.height = `${newHeight}px`;
+          }
+        }
+
+        // Resize the iframe to the height of the content and bottom scrollbar height
+        setHeight();
+
+        // Resize the iframe when the content changes
+        const resizeObserver = new ResizeObserver((_entries) => {
+          setHeight();
+        });
+        // Only observe if iframe content is ready
+        if (obj.contentWindow?.document?.body) {
+          resizeObserver.observe(obj.contentWindow.document.body);
+        }
+      }
+    </script>
+    <marimo-filename hidden>synthetic_analysis_summary.py</marimo-filename>
+    <!-- TODO(Trevor): Legacy, required by VS Code plugin. Remove when plugin is updated (see marimo/server/_templates/template.py) -->
+    <marimo-version data-version="{{ version }}" hidden></marimo-version>
+    <marimo-user-config data-config="{{ user_config }}" hidden></marimo-user-config>
+    <marimo-server-token data-token="{{ server_token }}" hidden></marimo-server-token>
+    <!-- /TODO -->
+    <title>synthetic analysis summary</title>
+    <script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/index-DafnX1Xx.js"></script>
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/rolldown-runtime-B0Z9INg1.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/react-CUdNIagt.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/compiler-runtime-BQ9S8nyo.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/useEvent-Dc9HkKI2.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/react-dom-CKsE8sC1.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/schemas-BL-NsLlF.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/isObject-BCaOs5rp.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/isSymbol-oX0TOjjx.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/now-Cmx0b_zA.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/debounce-aFmHgJZY.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/isArrayLikeObject-DnwgSs_Z.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/_baseMerge-CQpUq7ep.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/objects-snlMn4yk.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/jsx-runtime-B74pBk57.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/useEventListener-BdZUApHd.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/invariant-Ci2dTZ72.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/config-BxZgoFvi.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/utils-B4K466FK.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/session-DXKMv4Bs.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/Deferred-CrTnjj37.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/config-DpGPGznL.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/clsx-DB0hHKMi.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/cn-ldLVeaqm.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/fullscreen-BmzAqMKq.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-CyYN7zJg.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/menu-items-BBdeXCvU.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/use-restore-focus-B98SEiGc.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/button-BoklZTGL.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/createLucideIcon-rHn2EdoM.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/check-Wea4hZ6R.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/context-BFOBKCJB.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/useNumberFormatter-C4-_TnkF.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/select-BplWpfFo.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/circle-CeQt3rdW.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/toast-KNfsFUiB.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/tooltip-DR2Z2N4w.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/paths-CzfpItSz.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/useLifecycle-DKSBdWUf.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/toDate-BbJ1_N2T.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/database-zap-CrkOvbyN.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/alert-dialog-CeE3i3Qa.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/arrays-BqUx5USx.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/once-Haz_uxEL.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/numbers-DsgsDslU.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/useDebounce-DMbg9X18.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/input-BDakodZ2.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/use-toast-CC89xOwH.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/requests-yTHMxhVa.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/uuid-k9DpjH68.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/write-secret-modal-BiG2tahJ.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/plus-gbN72xHe.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/trash-2-BJG-7Qob.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/preload-helper-HclGiUj8.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-BczecT6V.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-BTskHGpb.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/capabilities-Bj3s1hGN.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/cjs-C49f7GXV.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/createReducer-BPvK7C_R.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-Ccyblc8N.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/marked.esm-B_3iMIUq.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/strings-BHZPE0Mc.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-BN-7G8qZ.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/badge-DFf033uX.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-CiUBikfn.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-MRn68vX1.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-Bviq_Dee.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-DBqBVprh.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dist-DueXZKz9.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/stex-CJTNBbet.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/useTheme-DcnXlv0_.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/useAsyncData-DucTwMkf.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/purify.es-CYRiAeUx.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/cells-CzugpTQu.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/get-DjNf4SIX.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/copy-RyCOE8jo.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/copy-BhJktFeI.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/copy-icon-DFhUGBjO.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/ErrorBoundary-BeE1cdgM.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/config-B4VJJibu.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/chevron-right-DOPs2jx8.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/dropdown-menu-VuyoeQOD.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/LazyAnyLanguageCodeMirror-B_IYTCX5.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/hat-glasses-DVgK5i5l.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/package-BeYhVWvM.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/errors-D9vyuMar.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/defaultLocale-CNPGWpMu.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/precisionRound-Bq_nmf5u.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/defaultLocale-D5bOh7g6.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/vega-loader.browser-CLRkNgm7.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/tooltip-PLkI_UfK.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/filename-fxG7K_MU.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/micromark-factory-space-D9Dr-k4J.js">
+    <link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/chunk-YOKDWASO-CaoEAGJk.js">
+    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/cells-0PFKL3SH.css">
+    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/npm/@marimo-team/frontend@0.25.1/dist/assets/index--sT8xf-8.css">
+  
+<script data-marimo="true">
+    Object.defineProperty(window, "__MARIMO_STATIC__", {
+        value: Object.freeze({
+            files: Object.freeze({}),
+            modelNotifications: Object.freeze([]),
+        }),
+        writable: false,
+        configurable: false,
+    });
+</script>
+
+<script data-marimo="true">
+    Object.defineProperty(window, "__MARIMO_EXPORT_CONTEXT__", {
+        value: Object.freeze({
+            trusted: true,
+            notebookCode: "import marimo\n\n__generated_with = \"0.25.1\"\napp = marimo.App(width=\"medium\")\n\n\n@app.cell(hide_code=True)\ndef imports():\n    from pathlib import Path\n\n    from sklearn.metrics import rand_score\n    from sklearn.metrics.cluster import pair_confusion_matrix\n    from scipy.special import comb\n    import numpy as np\n    import pandas as pd\n\n    from pyhabitats.image_loader import ImageLoader\n    from pyhabitats.preprocessing import ImageProcessor\n    from pyhabitats.habitats_extractor import HabitatsExtractor\n\n    from utils.dice import dice_score\n\n    data_root = Path(__file__).resolve().parents[1] / \"data\" / \"synthetic\"\n    return (\n        HabitatsExtractor,\n        ImageLoader,\n        ImageProcessor,\n        data_root,\n        dice_score,\n        np,\n        pd,\n        rand_score,\n    )\n\n\n@app.cell\ndef _():\n    n_patients = 400\n    return (n_patients,)\n\n\n@app.cell(hide_code=True)\ndef _(\n    HabitatsExtractor,\n    ImageLoader,\n    ImageProcessor,\n    data_root,\n    dice_score,\n    n_patients,\n    np,\n    pd,\n    rand_score,\n):\n    # Run analysis and gather metrics across all patients\n\n    roi_sizes = [0] * n_patients\n    roi_fractions = [0.] * n_patients\n    core_fractions = [0.] * n_patients\n    edema_fractions = [0.] * n_patients\n    border_fractions = [0.] * n_patients\n    rand_scores = [0.] * n_patients\n    dice_scores = [0.] * n_patients\n\n    for patient_id in range(n_patients):\n        image_path = str(data_root / \"images\" / f\"synthetic_{patient_id:05d}.jpg\")\n        mask_path = str(data_root / \"masks\" / f\"synthetic_{patient_id:05d}.png\")\n\n        loader = ImageLoader()\n        processor = ImageProcessor()\n\n        image = loader.load_image(image_path)\n        mask = loader.load_image(mask_path)\n\n        original_image = image.copy()\n        binary_mask = mask \u003E 0\n\n        image = processor.moving_window(image, binary_mask, features=ImageProcessor.SUPPORTED_WINDOW_FEATURES)\n\n        roi_size = np.sum(binary_mask)\n\n        roi_sizes[patient_id] = roi_size\n        roi_fractions[patient_id] = (roi_size / mask.size) * 100\n        core_fractions[patient_id] = (np.sum(mask == 1) / roi_size) * 100\n        edema_fractions[patient_id] = (np.sum(mask == 2) / roi_size) * 100\n        border_fractions[patient_id] = (np.sum(mask == 3) / roi_size) * 100\n\n        extractor = HabitatsExtractor()\n        habitats = extractor.execute(image, binary_mask, n_habitats=3, algorithm=\"kmeans\", random_state=42)\n\n        true_labels = mask[binary_mask].flatten()\n        pred_labels = habitats[binary_mask].flatten()\n\n        rand_scores[patient_id] = rand_score(true_labels, pred_labels)\n        dice_scores[patient_id] = dice_score(true_labels, pred_labels)\n\n    df = pd.DataFrame({\n        \"id\": range(n_patients),\n        \"roi_size\": roi_sizes,\n        \"roi_fraction\": roi_fractions,\n        \"core_fraction\": core_fractions,\n        \"edema_fraction\": edema_fractions,\n        \"border_fraction\": border_fractions,\n        \"rand_score\": rand_scores,\n        \"dice_score\": dice_scores,\n    })\n    return (df,)\n\n\n@app.cell(hide_code=True)\ndef _(df):\n    # Dataframe summary\n    df[[\"rand_score\", \"dice_score\"]].describe()\n    return\n\n\n@app.cell(hide_code=True)\ndef _(df, n_patients, np):\n    # Textual summary\n    print(\"Analysis summary\")\n    print(f\"Patients: {n_patients}\")\n    print(f\"Rand scores: {np.mean(df['rand_score']):.3f} +/- {np.std(df['rand_score']):.3f}\")\n    print(f\"Dice scores: {np.mean(df['dice_score']):.3f} +/- {np.std(df['dice_score']):.3f}\")\n    return\n\n\nif __name__ == \"__main__\":\n    app.run()\n",
+        }),
+        writable: false,
+        configurable: false,
+    });
+</script>
+</head>
+  <body>
+    <div id="root"></div>
+    <script data-marimo="true">
+      Object.defineProperty(window, "__MARIMO_MOUNT_CONFIG__", {
+        value: Object.freeze({
+            "filename": "synthetic_analysis_summary.py",
+            "cwd": "",
+            "lspWorkspace": null,
+            "mode": "read",
+            "version": "0.25.1",
+            "serverToken": "static",
+            "config": {"ai": {"allow_provider_config": true, "custom_providers": {}, "enabled": true, "models": {"custom_models": [], "displayed_models": []}}, "completion": {"activate_on_typing": true, "auto_close_pairs": true, "copilot": false, "signature_hint_on_typing": false}, "diagnostics": {"sql_linter": true}, "display": {"cell_output": "below", "code_editor_font_size": 14, "code_lens": true, "dataframes": "rich", "default_table_max_columns": 50, "default_table_page_size": 10, "default_width": "medium", "reference_highlighting": true, "theme": "light"}, "formatting": {"line_length": 79}, "keymap": {"overrides": {}, "preset": "default"}, "language_servers": {"pylsp": {"enable_flake8": false, "enable_mypy": true, "enable_pydocstyle": false, "enable_pyflakes": false, "enable_pylint": false, "enable_ruff": true, "enabled": false}}, "mcp": {"mcpServers": {}, "presets": []}, "package_management": {"manager": "uv"}, "runtime": {"auto_instantiate": false, "auto_reload": "off", "default_csv_encoding": "utf-8", "default_sql_output": "auto", "on_cell_change": "autorun", "output_max_bytes": 8000000, "reactive_tests": true, "show_tracebacks": false, "std_stream_max_bytes": 1000000, "watcher_on_save": "lazy"}, "save": {"autosave": "after_delay", "autosave_delay": 1000, "format_on_save": false}, "server": {"browser": "default", "follow_symlink": false}, "snippets": {"custom_paths": [], "include_default_snippets": true}},
+            "configOverrides": {},
+            "appConfig": {"sql_output": "auto", "width": "medium"},
+            "layout": null,
+            "view": {"showAppCode": true},
+            "notebook": {"cells": [{"code": "from pathlib import Path\n\nfrom sklearn.metrics import rand_score\nfrom sklearn.metrics.cluster import pair_confusion_matrix\nfrom scipy.special import comb\nimport numpy as np\nimport pandas as pd\n\nfrom pyhabitats.image_loader import ImageLoader\nfrom pyhabitats.preprocessing import ImageProcessor\nfrom pyhabitats.habitats_extractor import HabitatsExtractor\n\nfrom utils.dice import dice_score\n\ndata_root = Path(__file__).resolve().parents[1] / \"data\" / \"synthetic\"", "code_hash": "4320200eccc80ecbb669cadc4596287d", "config": {"column": null, "disabled": false, "expand_output": false, "hide_code": true}, "id": "MJUe", "name": "imports"}, {"code": "n_patients = 400", "code_hash": "971d2546b1a447826215f3896d731b56", "config": {"column": null, "disabled": false, "expand_output": false, "hide_code": false}, "id": "MlKY", "name": "_"}, {"code": "# Run analysis and gather metrics across all patients\n\nroi_sizes = [0] * n_patients\nroi_fractions = [0.] * n_patients\ncore_fractions = [0.] * n_patients\nedema_fractions = [0.] * n_patients\nborder_fractions = [0.] * n_patients\nrand_scores = [0.] * n_patients\ndice_scores = [0.] * n_patients\n\nfor patient_id in range(n_patients):\n    image_path = str(data_root / \"images\" / f\"synthetic_{patient_id:05d}.jpg\")\n    mask_path = str(data_root / \"masks\" / f\"synthetic_{patient_id:05d}.png\")\n\n    loader = ImageLoader()\n    processor = ImageProcessor()\n\n    image = loader.load_image(image_path)\n    mask = loader.load_image(mask_path)\n\n    original_image = image.copy()\n    binary_mask = mask \u003E 0\n\n    image = processor.moving_window(image, binary_mask, features=ImageProcessor.SUPPORTED_WINDOW_FEATURES)\n\n    roi_size = np.sum(binary_mask)\n\n    roi_sizes[patient_id] = roi_size\n    roi_fractions[patient_id] = (roi_size / mask.size) * 100\n    core_fractions[patient_id] = (np.sum(mask == 1) / roi_size) * 100\n    edema_fractions[patient_id] = (np.sum(mask == 2) / roi_size) * 100\n    border_fractions[patient_id] = (np.sum(mask == 3) / roi_size) * 100\n\n    extractor = HabitatsExtractor()\n    habitats = extractor.execute(image, binary_mask, n_habitats=3, algorithm=\"kmeans\", random_state=42)\n\n    true_labels = mask[binary_mask].flatten()\n    pred_labels = habitats[binary_mask].flatten()\n\n    rand_scores[patient_id] = rand_score(true_labels, pred_labels)\n    dice_scores[patient_id] = dice_score(true_labels, pred_labels)\n\ndf = pd.DataFrame({\n    \"id\": range(n_patients),\n    \"roi_size\": roi_sizes,\n    \"roi_fraction\": roi_fractions,\n    \"core_fraction\": core_fractions,\n    \"edema_fraction\": edema_fractions,\n    \"border_fraction\": border_fractions,\n    \"rand_score\": rand_scores,\n    \"dice_score\": dice_scores,\n})", "code_hash": "514d19d8e5462bc4d305546e65f443b8", "config": {"column": null, "disabled": false, "expand_output": false, "hide_code": true}, "id": "QBvD", "name": "_"}, {"code": "# Dataframe summary\ndf[[\"rand_score\", \"dice_score\"]].describe()", "code_hash": "73c4bdc03fe8b5b611f32420d1a3bbf3", "config": {"column": null, "disabled": false, "expand_output": false, "hide_code": true}, "id": "OFcH", "name": "_"}, {"code": "# Textual summary\nprint(\"Analysis summary\")\nprint(f\"Patients: {n_patients}\")\nprint(f\"Rand scores: {np.mean(df['rand_score']):.3f} +/- {np.std(df['rand_score']):.3f}\")\nprint(f\"Dice scores: {np.mean(df['dice_score']):.3f} +/- {np.std(df['dice_score']):.3f}\")", "code_hash": "d8fc38bf88d5463b8249480256d1c20a", "config": {"column": null, "disabled": false, "expand_output": false, "hide_code": true}, "id": "bRCs", "name": "_"}], "metadata": {"marimo_version": "0.25.1"}, "version": "1"},
+            "session": {"cells": [{"code_hash": "4320200eccc80ecbb669cadc4596287d", "console": [], "id": "MJUe", "outputs": [{"data": {"text/plain": ""}, "type": "data"}]}, {"code_hash": "971d2546b1a447826215f3896d731b56", "console": [], "id": "MlKY", "outputs": [{"data": {"text/plain": ""}, "type": "data"}]}, {"code_hash": "514d19d8e5462bc4d305546e65f443b8", "console": [], "id": "QBvD", "outputs": [{"data": {"text/plain": ""}, "type": "data"}]}, {"code_hash": "73c4bdc03fe8b5b611f32420d1a3bbf3", "console": [], "id": "OFcH", "outputs": [{"data": {"text/html": "\u003Cmarimo-ui-element object-id='OFcH-0' random-id='dc2329d2-229c-b3dc-149c-d2fbe6d43b5a'\u003E\u003Cmarimo-table data-initial-value='[]' data-label='null' data-data='\u0026quot;[{\u0026#92;\u0026quot;Index0\u0026#92;\u0026quot;:\u0026#92;\u0026quot;count\u0026#92;\u0026quot;,\u0026#92;\u0026quot;rand_score\u0026#92;\u0026quot;:400.0,\u0026#92;\u0026quot;dice_score\u0026#92;\u0026quot;:400.0},{\u0026#92;\u0026quot;Index0\u0026#92;\u0026quot;:\u0026#92;\u0026quot;mean\u0026#92;\u0026quot;,\u0026#92;\u0026quot;rand_score\u0026#92;\u0026quot;:0.8906583827738107,\u0026#92;\u0026quot;dice_score\u0026#92;\u0026quot;:0.8856220377952114},{\u0026#92;\u0026quot;Index0\u0026#92;\u0026quot;:\u0026#92;\u0026quot;std\u0026#92;\u0026quot;,\u0026#92;\u0026quot;rand_score\u0026#92;\u0026quot;:0.10899816664655758,\u0026#92;\u0026quot;dice_score\u0026#92;\u0026quot;:0.10771578008128929},{\u0026#92;\u0026quot;Index0\u0026#92;\u0026quot;:\u0026#92;\u0026quot;min\u0026#92;\u0026quot;,\u0026#92;\u0026quot;rand_score\u0026#92;\u0026quot;:0.615230227428174,\u0026#92;\u0026quot;dice_score\u0026#92;\u0026quot;:0.6409839818702308},{\u0026#92;\u0026quot;Index0\u0026#92;\u0026quot;:\u0026#92;\u0026quot;25%\u0026#92;\u0026quot;,\u0026#92;\u0026quot;rand_score\u0026#92;\u0026quot;:0.7991688550331718,\u0026#92;\u0026quot;dice_score\u0026#92;\u0026quot;:0.7977586135540844},{\u0026#92;\u0026quot;Index0\u0026#92;\u0026quot;:\u0026#92;\u0026quot;50%\u0026#92;\u0026quot;,\u0026#92;\u0026quot;rand_score\u0026#92;\u0026quot;:0.9591754255421414,\u0026#92;\u0026quot;dice_score\u0026#92;\u0026quot;:0.951434270349297},{\u0026#92;\u0026quot;Index0\u0026#92;\u0026quot;:\u0026#92;\u0026quot;75%\u0026#92;\u0026quot;,\u0026#92;\u0026quot;rand_score\u0026#92;\u0026quot;:0.9775295661706619,\u0026#92;\u0026quot;dice_score\u0026#92;\u0026quot;:0.9726217211620822},{\u0026#92;\u0026quot;Index0\u0026#92;\u0026quot;:\u0026#92;\u0026quot;max\u0026#92;\u0026quot;,\u0026#92;\u0026quot;rand_score\u0026#92;\u0026quot;:0.9949399643328233,\u0026#92;\u0026quot;dice_score\u0026#92;\u0026quot;:0.9948948561807971}]\u0026quot;' data-total-rows='8' data-total-columns='2' data-max-columns='50' data-banner-text='\u0026quot;\u0026quot;' data-pagination='false' data-page-size='10' data-field-types='[[\u0026quot;rand_score\u0026quot;,[\u0026quot;number\u0026quot;,\u0026quot;float64\u0026quot;]],[\u0026quot;dice_score\u0026quot;,[\u0026quot;number\u0026quot;,\u0026quot;float64\u0026quot;]]]' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='true' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='[[\u0026quot;Index0\u0026quot;,[\u0026quot;string\u0026quot;,\u0026quot;str\u0026quot;]]]' data-hidden-columns='[]' data-has-stable-row-id='false' data-lazy='false' data-preload='false'\u003E\u003C/marimo-table\u003E\u003C/marimo-ui-element\u003E"}, "type": "data"}]}, {"code_hash": "d8fc38bf88d5463b8249480256d1c20a", "console": [{"mimetype": "text/plain", "name": "stdout", "text": "Analysis summary\nPatients: 400\nRand scores: 0.891 +/- 0.109\nDice scores: 0.886 +/- 0.108\n", "type": "stream"}], "id": "bRCs", "outputs": [{"data": {"text/plain": ""}, "type": "data"}]}], "metadata": {"marimo_version": "0.25.1", "script_metadata_hash": null}, "version": "1"},
+            "runtimeConfig": null
+        }),
+        writable: false,
+        configurable: false,
+      });
+    </script>
+  
+<marimo-code hidden="">
+    import%20marimo%0A%0A__generated_with%20%3D%20%220.25.1%22%0Aapp%20%3D%20marimo.App(width%3D%22medium%22)%0A%0A%0A%40app.cell(hide_code%3DTrue)%0Adef%20imports()%3A%0A%20%20%20%20from%20pathlib%20import%20Path%0A%0A%20%20%20%20from%20sklearn.metrics%20import%20rand_score%0A%20%20%20%20from%20sklearn.metrics.cluster%20import%20pair_confusion_matrix%0A%20%20%20%20from%20scipy.special%20import%20comb%0A%20%20%20%20import%20numpy%20as%20np%0A%20%20%20%20import%20pandas%20as%20pd%0A%0A%20%20%20%20from%20pyhabitats.image_loader%20import%20ImageLoader%0A%20%20%20%20from%20pyhabitats.preprocessing%20import%20ImageProcessor%0A%20%20%20%20from%20pyhabitats.habitats_extractor%20import%20HabitatsExtractor%0A%0A%20%20%20%20from%20utils.dice%20import%20dice_score%0A%0A%20%20%20%20data_root%20%3D%20Path(__file__).resolve().parents%5B1%5D%20%2F%20%22data%22%20%2F%20%22synthetic%22%0A%20%20%20%20return%20(%0A%20%20%20%20%20%20%20%20HabitatsExtractor%2C%0A%20%20%20%20%20%20%20%20ImageLoader%2C%0A%20%20%20%20%20%20%20%20ImageProcessor%2C%0A%20%20%20%20%20%20%20%20data_root%2C%0A%20%20%20%20%20%20%20%20dice_score%2C%0A%20%20%20%20%20%20%20%20np%2C%0A%20%20%20%20%20%20%20%20pd%2C%0A%20%20%20%20%20%20%20%20rand_score%2C%0A%20%20%20%20)%0A%0A%0A%40app.cell%0Adef%20_()%3A%0A%20%20%20%20n_patients%20%3D%20400%0A%20%20%20%20return%20(n_patients%2C)%0A%0A%0A%40app.cell(hide_code%3DTrue)%0Adef%20_(%0A%20%20%20%20HabitatsExtractor%2C%0A%20%20%20%20ImageLoader%2C%0A%20%20%20%20ImageProcessor%2C%0A%20%20%20%20data_root%2C%0A%20%20%20%20dice_score%2C%0A%20%20%20%20n_patients%2C%0A%20%20%20%20np%2C%0A%20%20%20%20pd%2C%0A%20%20%20%20rand_score%2C%0A)%3A%0A%20%20%20%20%23%20Run%20analysis%20and%20gather%20metrics%20across%20all%20patients%0A%0A%20%20%20%20roi_sizes%20%3D%20%5B0%5D%20*%20n_patients%0A%20%20%20%20roi_fractions%20%3D%20%5B0.%5D%20*%20n_patients%0A%20%20%20%20core_fractions%20%3D%20%5B0.%5D%20*%20n_patients%0A%20%20%20%20edema_fractions%20%3D%20%5B0.%5D%20*%20n_patients%0A%20%20%20%20border_fractions%20%3D%20%5B0.%5D%20*%20n_patients%0A%20%20%20%20rand_scores%20%3D%20%5B0.%5D%20*%20n_patients%0A%20%20%20%20dice_scores%20%3D%20%5B0.%5D%20*%20n_patients%0A%0A%20%20%20%20for%20patient_id%20in%20range(n_patients)%3A%0A%20%20%20%20%20%20%20%20image_path%20%3D%20str(data_root%20%2F%20%22images%22%20%2F%20f%22synthetic_%7Bpatient_id%3A05d%7D.jpg%22)%0A%20%20%20%20%20%20%20%20mask_path%20%3D%20str(data_root%20%2F%20%22masks%22%20%2F%20f%22synthetic_%7Bpatient_id%3A05d%7D.png%22)%0A%0A%20%20%20%20%20%20%20%20loader%20%3D%20ImageLoader()%0A%20%20%20%20%20%20%20%20processor%20%3D%20ImageProcessor()%0A%0A%20%20%20%20%20%20%20%20image%20%3D%20loader.load_image(image_path)%0A%20%20%20%20%20%20%20%20mask%20%3D%20loader.load_image(mask_path)%0A%0A%20%20%20%20%20%20%20%20original_image%20%3D%20image.copy()%0A%20%20%20%20%20%20%20%20binary_mask%20%3D%20mask%20%3E%200%0A%0A%20%20%20%20%20%20%20%20image%20%3D%20processor.moving_window(image%2C%20binary_mask%2C%20features%3DImageProcessor.SUPPORTED_WINDOW_FEATURES)%0A%0A%20%20%20%20%20%20%20%20roi_size%20%3D%20np.sum(binary_mask)%0A%0A%20%20%20%20%20%20%20%20roi_sizes%5Bpatient_id%5D%20%3D%20roi_size%0A%20%20%20%20%20%20%20%20roi_fractions%5Bpatient_id%5D%20%3D%20(roi_size%20%2F%20mask.size)%20*%20100%0A%20%20%20%20%20%20%20%20core_fractions%5Bpatient_id%5D%20%3D%20(np.sum(mask%20%3D%3D%201)%20%2F%20roi_size)%20*%20100%0A%20%20%20%20%20%20%20%20edema_fractions%5Bpatient_id%5D%20%3D%20(np.sum(mask%20%3D%3D%202)%20%2F%20roi_size)%20*%20100%0A%20%20%20%20%20%20%20%20border_fractions%5Bpatient_id%5D%20%3D%20(np.sum(mask%20%3D%3D%203)%20%2F%20roi_size)%20*%20100%0A%0A%20%20%20%20%20%20%20%20extractor%20%3D%20HabitatsExtractor()%0A%20%20%20%20%20%20%20%20habitats%20%3D%20extractor.execute(image%2C%20binary_mask%2C%20n_habitats%3D3%2C%20algorithm%3D%22kmeans%22%2C%20random_state%3D42)%0A%0A%20%20%20%20%20%20%20%20true_labels%20%3D%20mask%5Bbinary_mask%5D.flatten()%0A%20%20%20%20%20%20%20%20pred_labels%20%3D%20habitats%5Bbinary_mask%5D.flatten()%0A%0A%20%20%20%20%20%20%20%20rand_scores%5Bpatient_id%5D%20%3D%20rand_score(true_labels%2C%20pred_labels)%0A%20%20%20%20%20%20%20%20dice_scores%5Bpatient_id%5D%20%3D%20dice_score(true_labels%2C%20pred_labels)%0A%0A%20%20%20%20df%20%3D%20pd.DataFrame(%7B%0A%20%20%20%20%20%20%20%20%22id%22%3A%20range(n_patients)%2C%0A%20%20%20%20%20%20%20%20%22roi_size%22%3A%20roi_sizes%2C%0A%20%20%20%20%20%20%20%20%22roi_fraction%22%3A%20roi_fractions%2C%0A%20%20%20%20%20%20%20%20%22core_fraction%22%3A%20core_fractions%2C%0A%20%20%20%20%20%20%20%20%22edema_fraction%22%3A%20edema_fractions%2C%0A%20%20%20%20%20%20%20%20%22border_fraction%22%3A%20border_fractions%2C%0A%20%20%20%20%20%20%20%20%22rand_score%22%3A%20rand_scores%2C%0A%20%20%20%20%20%20%20%20%22dice_score%22%3A%20dice_scores%2C%0A%20%20%20%20%7D)%0A%20%20%20%20return%20(df%2C)%0A%0A%0A%40app.cell(hide_code%3DTrue)%0Adef%20_(df)%3A%0A%20%20%20%20%23%20Dataframe%20summary%0A%20%20%20%20df%5B%5B%22rand_score%22%2C%20%22dice_score%22%5D%5D.describe()%0A%20%20%20%20return%0A%0A%0A%40app.cell(hide_code%3DTrue)%0Adef%20_(df%2C%20n_patients%2C%20np)%3A%0A%20%20%20%20%23%20Textual%20summary%0A%20%20%20%20print(%22Analysis%20summary%22)%0A%20%20%20%20print(f%22Patients%3A%20%7Bn_patients%7D%22)%0A%20%20%20%20print(f%22Rand%20scores%3A%20%7Bnp.mean(df%5B'rand_score'%5D)%3A.3f%7D%20%2B%2F-%20%7Bnp.std(df%5B'rand_score'%5D)%3A.3f%7D%22)%0A%20%20%20%20print(f%22Dice%20scores%3A%20%7Bnp.mean(df%5B'dice_score'%5D)%3A.3f%7D%20%2B%2F-%20%7Bnp.std(df%5B'dice_score'%5D)%3A.3f%7D%22)%0A%20%20%20%20return%0A%0A%0Aif%20__name__%20%3D%3D%20%22__main__%22%3A%0A%20%20%20%20app.run()%0A
+</marimo-code>
+
+<marimo-code-hash hidden="">b3ea4a4efbd1c4155c43253712ead911</marimo-code-hash>
+</body>
+</html>

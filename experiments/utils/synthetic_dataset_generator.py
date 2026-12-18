@@ -18,7 +18,7 @@ def transform_and_save(
 
     mask = sitk.GetArrayFromImage(mask)
     image = sitk.GetArrayFromImage(image)
-    image = image[..., 0].astype(dtype=np.int16)
+    image = image[..., 0].astype(dtype=np.int16) if image.ndim > 2 else image.astype(dtype=np.int16)
 
     mask = (mask > 128).astype(dtype=np.int16)
 
@@ -93,13 +93,16 @@ def main() -> None:
             raise ValueError(
                 f"Image and mask names do not match: {image_path.stem}, {mask_path.stem}"
             )
-
-        transform_and_save(
-            image_path,
-            mask_path,
-            output_images_dir / f"synthetic_{id:05d}.jpg",
-            output_masks_dir / f"synthetic_{id:05d}.png",
-        )
+        try:
+            transform_and_save(
+                image_path,
+                mask_path,
+                output_images_dir / f"synthetic_{id:05d}.jpg",
+                output_masks_dir / f"synthetic_{id:05d}.png",
+            )
+        except Exception:
+            print(f"Could create synthetic data for patient {id}")
+            continue
 
 
 if __name__ == "__main__":
