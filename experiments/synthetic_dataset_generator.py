@@ -20,16 +20,16 @@ def transform_and_save(
     image = sitk.GetArrayFromImage(image)
     image = image[..., 0].astype(dtype=np.int16)
 
-    mask = mask > 128
+    mask = (mask > 128).astype(dtype=np.int16)
 
     distances = distance_transform_cdt(mask, metric="manhattan")
 
-    image[mask] = 32
-    image[(mask) & (distances < 16)] = 128
-    image[(mask) & (distances < 4)] = 250
+    image[mask > 0] = 32
+    image[(mask > 0) & (distances < 16)] = 128
+    image[(mask > 0) & (distances < 4)] = 250
 
-    mask[(mask) & (distances < 16)] = 2
-    mask[(mask) & (distances < 4)] = 3
+    mask[(mask > 0) & (distances < 16)] = 2
+    mask[(mask > 0) & (distances < 4)] = 3
 
     rng = np.random.default_rng(seed=42)
     amplitude = 5
@@ -41,7 +41,7 @@ def transform_and_save(
         dtype=np.int16,
     )
 
-    image[mask] += noise
+    image[mask > 0] += noise
 
     mask = sitk.GetImageFromArray(mask.astype(np.uint8))
     image = sitk.GetImageFromArray(image.astype(np.uint8))
