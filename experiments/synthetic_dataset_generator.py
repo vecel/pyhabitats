@@ -28,6 +28,9 @@ def transform_and_save(
     image[(mask) & (distances < 16)] = 128
     image[(mask) & (distances < 4)] = 250
 
+    mask[(mask) & (distances < 16)] = 2
+    mask[(mask) & (distances < 4)] = 3
+
     rng = np.random.default_rng(seed=42)
     amplitude = 5
     noise = rng.integers(
@@ -79,7 +82,9 @@ def main() -> None:
     output_images_dir.mkdir(parents=True, exist_ok=True)
     output_masks_dir.mkdir(parents=True, exist_ok=True)
 
-    for image_path, mask_path in zip(image_paths[: args.n], mask_paths[: args.n]):
+    for id, (image_path, mask_path) in enumerate(
+        zip(image_paths[: args.n], mask_paths[: args.n])
+    ):
         if not image_path:
             raise FileNotFoundError(f"No image found: {image_path.name}")
         if not mask_path:
@@ -92,8 +97,8 @@ def main() -> None:
         transform_and_save(
             image_path,
             mask_path,
-            output_images_dir / image_path.name,
-            output_masks_dir / mask_path.name,
+            output_images_dir / f"synthetic_{id:05d}.jpg",
+            output_masks_dir / f"synthetic_{id:05d}.png",
         )
 
 
