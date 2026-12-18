@@ -4,6 +4,12 @@ __generated_with = "0.25.1"
 app = marimo.App(width="medium")
 
 
+@app.cell
+def _():
+    patient_id = 0
+    return (patient_id,)
+
+
 @app.cell(hide_code=True)
 def imports():
     from pathlib import Path
@@ -30,12 +36,6 @@ def imports():
         plt,
         rand_score,
     )
-
-
-@app.cell
-def _():
-    patient_id = 0
-    return (patient_id,)
 
 
 @app.cell(hide_code=True)
@@ -106,15 +106,11 @@ def _(mask, original_image, plt):
     return
 
 
-@app.cell
-def _(HabitatsExtractor, binary_mask, image):
+@app.cell(hide_code=True)
+def _(HabitatsExtractor, binary_mask, image, mask, plt):
     extractor = HabitatsExtractor()
     habitats = extractor.execute(image, binary_mask, n_habitats=3, algorithm="kmeans", random_state=42)
-    return (habitats,)
 
-
-@app.cell
-def _(habitats, mask, plt):
     def _():
         fig, axes = plt.subplots(1, 2, figsize=(10, 5))
         axes[0].imshow(habitats, cmap="gray")
@@ -130,18 +126,14 @@ def _(habitats, mask, plt):
 
 
     _()
-    return
+    return (habitats,)
 
 
-@app.cell
-def _(binary_mask, habitats, mask):
+@app.cell(hide_code=True)
+def _(binary_mask, dice_score, habitats, mask, rand_score):
     true_labels = mask[binary_mask].flatten()
     pred_labels = habitats[binary_mask].flatten()
-    return pred_labels, true_labels
 
-
-@app.cell
-def _(dice_score, pred_labels, rand_score, true_labels):
     print(f"Rand score: {rand_score(true_labels, pred_labels)}")
     print(f"Dice score: {dice_score(true_labels, pred_labels)}")
     return
