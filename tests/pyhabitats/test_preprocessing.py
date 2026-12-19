@@ -3,6 +3,7 @@ import pytest
 
 from pyhabitats.preprocessing import ImageProcessor
 
+
 @pytest.fixture
 def processor() -> ImageProcessor:
     return ImageProcessor()
@@ -163,6 +164,13 @@ def test_empty_mask_raises_value_error(processor, image_fixture):
 
     with pytest.raises(ValueError, match="ROI"):
         processor.standardize(image_fixture, empty_mask)
+
+def test_non_binary_mask_raises_value_error(processor, image_fixture, mask_fixture):
+    non_binary_mask = mask_fixture.copy()
+    non_binary_mask[0, 0] = 2
+
+    with pytest.raises(ValueError, match="Mask must not contain values other than 0 and 1"):
+        processor.standardize(image_fixture, non_binary_mask)
 
 
 @pytest.mark.parametrize("bad_index", [-1, 2, [0, 0], [0, 5], True])
