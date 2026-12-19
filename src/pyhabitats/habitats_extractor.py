@@ -68,6 +68,12 @@ class HabitatsExtractor:
         if not isinstance(mask, np.ndarray):
             raise TypeError(f"Mask argument must be a numpy array, got {type(mask)}.")
 
+        if not np.isin(mask, [0, 1]).all():
+            unique = np.unique(mask)
+            raise ValueError(
+                f"Mask must not containt values other than 0 and 1. Found values {unique}."
+            )
+
         if algorithm not in ("kmeans", "gmm"):
             raise ValueError(
                 f"Supported algorithms are 'kmeans' and 'gmm' only, got {algorithm}."
@@ -132,7 +138,9 @@ class HabitatsExtractor:
         self._check_image_and_mask_compatibility(image, mask)
 
         X = self._extract_image_features(image, mask)
-        _, model = self._fit_model(X, n_habitats, algorithm, criterion, random_state, **kwargs)
+        _, model = self._fit_model(
+            X, n_habitats, algorithm, criterion, random_state, **kwargs
+        )
         habitats = self._predict_habitats(X, model, mask)
 
         return habitats
@@ -169,7 +177,7 @@ class HabitatsExtractor:
         algorithm: str,
         scoring: str | None,
         random_state: int | None = None,
-        **kwargs: dict[str|Any]
+        **kwargs: dict[str | Any],
     ) -> tuple[int, KMeans | GaussianMixture]:
 
         if isinstance(n_habitats, int):
@@ -184,7 +192,9 @@ class HabitatsExtractor:
             model = self._build_model(algorithm, k, random_state)
             labels = model.fit_predict(X)
 
-            scores[k] = self._score_model(model, scoring, X, labels, random_state, **kwargs)
+            scores[k] = self._score_model(
+                model, scoring, X, labels, random_state, **kwargs
+            )
             models[k] = model
 
         lower_better = scoring in ("aic", "bic")
@@ -207,7 +217,11 @@ class HabitatsExtractor:
         return habitats
 
     def _build_model(
-        self, algorithm: str, k: int, random_state: int | None = None, **kwargs: dict[str, Any]
+        self,
+        algorithm: str,
+        k: int,
+        random_state: int | None = None,
+        **kwargs: dict[str, Any],
     ) -> KMeans | GaussianMixture:
         if algorithm == "kmeans":
             return KMeans(n_clusters=k, random_state=random_state, **kwargs)
