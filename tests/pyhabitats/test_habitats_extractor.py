@@ -1,7 +1,8 @@
-import pytest
 import numpy as np
+import pytest
 
 from pyhabitats.habitats_extractor import HabitatsExtractor
+
 
 @pytest.fixture
 def extractor() -> HabitatsExtractor:
@@ -42,6 +43,18 @@ def test_raises_type_error_when_mask_input_has_invalid_type(extractor, image_fix
         extractor.execute(
             image=image_fixture,
             mask=invalid_mask,
+            n_habitats=3,
+            algorithm="kmeans"
+        )
+
+def test_raises_value_error_when_mask_is_non_binary(extractor, image_fixture, mask_fixture):
+    non_binary_mask = mask_fixture.copy()
+    non_binary_mask[0, 0] = 2
+
+    with pytest.raises(ValueError, match="values other than 0 and 1"):
+        extractor.execute(
+            image=image_fixture,
+            mask=non_binary_mask,
             n_habitats=3,
             algorithm="kmeans"
         )
@@ -128,9 +141,9 @@ def test_raises_value_error_when_image_shape_is_incompatible_with_mask_shape(ext
 def test_raises_value_error_when_information_criterion_is_used_with_kmeans(extractor, image_fixture, mask_fixture):
     with pytest.raises(
         ValueError, 
-        match=f"Criterion 'aic' is supported for 'gmm' algorithm "
-            f"only. For 'kmeans' algorithm use either 'calinski-"
-            f"harabasz', or 'silhouette'. "
+        match="Criterion 'aic' is supported for 'gmm' algorithm "
+            "only. For 'kmeans' algorithm use either 'calinski-"
+            "harabasz', or 'silhouette'. "
     ):
         extractor.execute(
             image=image_fixture,

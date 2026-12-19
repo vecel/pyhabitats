@@ -4,11 +4,11 @@ This module provides ImageLoader class, which is responsible for loading image
 files from disk.
 """
 
+import math
 from pathlib import Path
 
 import numpy as np
 import SimpleITK as sitk
-import math
 
 
 class ImageLoader:
@@ -58,7 +58,7 @@ class ImageLoader:
             return self._read_directory(
                 path, target_spacing, is_mask, default_value, round_intensities
             )
-            
+
     def _read_file(
         self,
         filepath: Path,
@@ -98,7 +98,9 @@ class ImageLoader:
             raise FileNotFoundError(f"No files found in directory: {directory}")
 
         arrays = [
-            self._read_file(file, target_spacing, is_mask, default_value, round_intensities)
+            self._read_file(
+                file, target_spacing, is_mask, default_value, round_intensities
+            )
             for file in files
         ]
 
@@ -130,7 +132,7 @@ class ImageLoader:
             raise ValueError("All values in target_spacing must be greater than 0.")
 
         new_size = [
-            max(1, int(math.ceil(osz * ospc / tspc)))
+            max(1, math.ceil(osz * ospc / tspc))
             for osz, ospc, tspc in zip(orig_size, orig_spacing, target_spacing)
         ]
 
@@ -143,7 +145,9 @@ class ImageLoader:
             (orig_size_arr - 1) * orig_spacing_arr
             - (new_size_arr - 1) * target_spacing_arr
         )
-        direction = np.array(image.GetDirection()).reshape(len(orig_size), len(orig_size))
+        direction = np.array(image.GetDirection()).reshape(
+            len(orig_size), len(orig_size)
+        )
         new_origin = tuple(np.array(image.GetOrigin()) + direction @ shift)
 
         input_image = sitk.Cast(image, sitk.sitkFloat32) if is_mask else image
@@ -164,9 +168,7 @@ class ImageLoader:
         resampler.SetTransform(sitk.Transform())
         resampler.SetDefaultPixelValue(default_value)
         resampler.SetOutputPixelType(sitk.sitkFloat32)
-        resampler.SetInterpolator(
-            sitk.sitkLinear if is_mask else sitk.sitkBSpline
-        )
+        resampler.SetInterpolator(sitk.sitkLinear if is_mask else sitk.sitkBSpline)
         resampled = resampler.Execute(input_image)
 
         if is_mask:
