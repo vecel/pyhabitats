@@ -1,10 +1,9 @@
 # Image preprocessing
 
-This document walks you through preprocessing options provided by pyhabitats library. It covers overview of supported image preparation methods and practical examples of how to use them.
+This document walks through preprocessing options provided by pyhabitats library. It covers overview of supported image preparation methods and practical examples of how to use them.
 
 ## ROI pixels modification
 Four provided methods aim to modify values of pixels within a ROI. 
-TODO - służą do ograniczenia wpływu bezwzględnych wartości na metrykę euklidesową
 
 ### Clipping
 Clipping is a method for dealing with extreme pixel values. It can reduce impact of potential outliers on habitats extraction. Clipping replaces highest and/or lowest pixel values with their less extreme variants.
@@ -69,6 +68,10 @@ image = processor.normalize(
 ```
 
 ### Discretization
+TODO
 
 ## Background modification
+TODO
+
 ## Moving window features
+TODO

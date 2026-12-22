@@ -7,6 +7,7 @@ When `image_path` points to a directory, `ImageLoader` reads its files in sorted
 
 When `is_mask` is set to True, `image_path` must point to a file (not directory) with an image defining ROI. Mask should contain only zero and one values.
 ## Resampling
-
+TODO
 
 ## Examples
+TODO
