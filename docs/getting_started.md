@@ -69,7 +69,7 @@ print(np.unique(image[mask == 1]))
 ## Step 3: Determine habitats
 With data prepared we can proceed to habitats extraction. Select one from two clustering methods: KMeans and (GMM) Gaussian Mixture Model and evaluation metric: Calinski-Harabasz index, silhouette index, AIC and BIC for that purpose. These criterions help to automatically determine optimal number of habitats that will be extracted from image.
 
-> AIC and BIC criterions are not supported for `kmeans` algorithm.
+> AIC and BIC criterions are supported for `gmm` algorithm only.
 
 Copy the snippet below and run it.
 

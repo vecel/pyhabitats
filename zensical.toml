@@ -11,12 +11,12 @@ site_name = "pyhabitats"
 
 nav = [
   { "Home" = "index.md" },
+  { "Installation" = "installation.md" },
   { "Getting started" = "getting_started.md" },
   { "Usage" = [
-    "usage/basic_usage.md",
-    "usage/multiple_images.md",
+    "usage/image_loading.md",
+    "usage/habitats_extraction.md",
     "usage/preprocessing.md",
-    "usage/configuration.md",
   ] },
   { "API reference" = [] },
   { "Release notes" = [] },

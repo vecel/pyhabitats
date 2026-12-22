@@ -1,4 +1,4 @@
-# Prepare image for habitats extraction
+# Image preprocessing
 
 This document walks you through preprocessing options provided by pyhabitats library. It covers overview of supported image preparation methods and practical examples of how to use them.
 
