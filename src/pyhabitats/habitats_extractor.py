@@ -11,11 +11,13 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
-from sklearn.metrics import calinski_harabasz_score, silhouette_score
+from sklearn.metrics import calinski_harabasz_score, silhouette_score, davies_bouldin_score
 from sklearn.mixture import GaussianMixture
 
 logger = logging.getLogger(__name__)
 
+Criterion = Literal["calinski-harabasz", "silhouette", "davies-bouldin", "aic", "bic"]
+VALID_CRITERIA = ("calinski-harabasz", "silhouette", "davies-bouldin", "aic", "bic")
 
 class HabitatsExtractor:
     """Extractor for identifying distinct habitats from image.
@@ -30,10 +32,9 @@ class HabitatsExtractor:
         mask: np.ndarray,
         n_habitats: int | tuple[int, int],
         algorithm: Literal["kmeans", "gmm"],
-        criterion: Literal["calinski-harabasz", "silhouette", "aic", "bic"]
-        | None = None,
+        criterion: Criterion | list[Criterion] | None = None,
         random_state: int | None = None,
-        **kwargs: dict[str, Any],
+        **kwargs: Any,
     ) -> np.ndarray:
         """Identifies habitats in image.
 
@@ -71,7 +72,7 @@ class HabitatsExtractor:
         if not np.isin(mask, [0, 1]).all():
             unique = np.unique(mask)
             raise ValueError(
-                f"Mask must not containt values other than 0 and 1. Found values {unique}."
+                f"Mask must not contain values other than 0 and 1. Found values {unique}."
             )
 
         if algorithm not in ("kmeans", "gmm"):
@@ -79,25 +80,37 @@ class HabitatsExtractor:
                 f"Supported algorithms are 'kmeans' and 'gmm' only, got {algorithm}."
             )
 
-        if criterion is not None and criterion not in (
-            "calinski-harabasz",
-            "silhouette",
-            "aic",
-            "bic",
-        ):
-            raise ValueError(
-                f"Supported criterions are 'calinski-harabasz', 'silhouette',"
-                f" 'aic', 'bic' only, got {criterion}."
+        criteria: list[str] | None
+        if criterion is None:
+            criteria = None
+        
+        elif isinstance(criterion, str):
+            criteria = [criterion]
+        
+        elif isinstance(criterion, list):
+            if len(criterion) == 0:
+                raise ValueError("Criterion list cannot be empty.")
+            criteria = list(dict.fromkeys(criterion))
+        
+        else:
+            raise TypeError(
+                f"Criterion must be a str, list[str], or None, got {type(criterion)}."
             )
 
-        if algorithm == "kmeans" and criterion in ("aic", "bic"):
-            raise ValueError(
-                f"Criterion '{criterion}' is supported for 'gmm' algorithm "
-                f"only. For '{algorithm}' algorithm use either 'calinski-"
-                f"harabasz', or 'silhouette'. "
-            )
+        if criteria is not None:
+            invalid = [c for c in criteria if c not in VALID_CRITERIA]
+            if invalid:
+                raise ValueError(
+                    f"Supported criterions are {VALID_CRITERIA}, got {invalid}."
+                )
 
-        if not isinstance(n_habitats, (int, tuple)):
+            if algorithm == "kmeans" and any(c in ("aic", "bic") for c in criteria):
+                raise ValueError(
+                    "Criteria 'aic' and 'bic' are supported for 'gmm' algorithm only. "
+                    "For 'kmeans' use 'calinski-harabasz', 'silhouette', or 'davies-bouldin'."
+                )
+
+        if not isinstance(n_habitats, (int, tuple)) or isinstance(n_habitats, bool):
             raise TypeError(
                 f"Argument 'n_habitats' must be an integer or a tuple, got "
                 f"{type(n_habitats)}"
@@ -124,14 +137,14 @@ class HabitatsExtractor:
                     f"{n_habitats[0]} >= {n_habitats[1]}."
                 )
 
-        if isinstance(n_habitats, tuple) and criterion is None:
+        if isinstance(n_habitats, tuple) and criteria is None:
             raise ValueError(
                 "Criterion must be specified when 'n_habitats' is a range."
             )
 
-        if isinstance(n_habitats, int) and isinstance(criterion, str):
+        if isinstance(n_habitats, int) and criteria is not None:
             logger.warning(
-                f"Criterion '{criterion}' will be ignored for 'n_habitats' "
+                f"Criterion '{criteria}' will be ignored for 'n_habitats' "
                 f"being a number and not a range."
             )
 
@@ -139,7 +152,7 @@ class HabitatsExtractor:
 
         X = self._extract_image_features(image, mask)
         _, model = self._fit_model(
-            X, n_habitats, algorithm, criterion, random_state, **kwargs
+            X, n_habitats, algorithm, criteria, random_state, **kwargs
         )
         habitats = self._predict_habitats(X, model, mask)
 
@@ -175,9 +188,9 @@ class HabitatsExtractor:
         X: np.ndarray,
         n_habitats: int | tuple[int, int],
         algorithm: str,
-        scoring: str | None,
+        scoring: list[str] | None,
         random_state: int | None = None,
-        **kwargs: dict[str | Any],
+        **kwargs: Any,
     ) -> tuple[int, KMeans | GaussianMixture]:
 
         if isinstance(n_habitats, int):
@@ -185,26 +198,31 @@ class HabitatsExtractor:
             model.fit_predict(X)
             return n_habitats, model
 
-        models = {}
-        scores = {}
+        models: dict[int, KMeans | GaussianMixture] = {}
+        rows: list[dict[str, int | float]] = []
+        
         for k in range(n_habitats[0], n_habitats[1] + 1):
             logger.info(f"Fitting model with k={k}")
-            model = self._build_model(algorithm, k, random_state)
+            model = self._build_model(algorithm, k, random_state, **kwargs)
             labels = model.fit_predict(X)
 
-            scores[k] = self._score_model(
-                model, scoring, X, labels, random_state, **kwargs
-            )
+            row: dict[str, int | float] = {"k": k}
+            for crit in scoring:
+                row[crit] = self._score_model(model, crit, X, labels, random_state)
+
+            rows.append(row)
             models[k] = model
 
-        lower_better = scoring in ("aic", "bic")
-
-        df = pd.DataFrame(data=scores.items(), columns=["k", scoring])
-        df = df.sort_values(by=scoring, ascending=lower_better)
-
-        best_k = df["k"].iloc[0]
-
+        df = pd.DataFrame(rows)
         self.scores = df
+
+        best_ks: list[int] = []
+        for crit in scoring:
+            lower_better = crit in ("aic", "bic", "davies-bouldin")
+            best_idx = df[crit].idxmin() if lower_better else df[crit].idxmax()
+            best_ks.append(int(df.loc[best_idx, "k"]))
+
+        best_k = int(round(float(np.median(best_ks))))
 
         return best_k, models[best_k]
 
@@ -240,8 +258,12 @@ class HabitatsExtractor:
         if scoring == "calinski-harabasz":
             return calinski_harabasz_score(X, labels)
         if scoring == "silhouette":
-            return silhouette_score(X, labels, random_state=random_state)
+            return silhouette_score(
+                X, labels, sample_size=min(len(X), 5000), random_state=random_state
+            )
         if scoring == "aic":
             return model.aic(X)
         if scoring == "bic":
             return model.bic(X)
+        if scoring == "davies-bouldin":
+            return davies_bouldin_score(X, labels)
