@@ -18,6 +18,8 @@ class ImageLoader:
     single image files and directories containing multiple images. In the
     case of multiple images, loader stacks them into single numpy array.
     """
+    def __init__(self) -> None:
+        self.channel_names: list[str] = []
 
     def load_image(
         self,
@@ -50,6 +52,7 @@ class ImageLoader:
             raise FileNotFoundError(f"File not found: {image_path}")
 
         if path.is_file():
+            self.channel_names = [path.stem]
             return self._read_file(
                 path, target_spacing, is_mask, default_value, round_intensities
             )
@@ -96,6 +99,8 @@ class ImageLoader:
 
         if not files:
             raise FileNotFoundError(f"No files found in directory: {directory}")
+
+        self.channel_names = [f.stem for f in files]
 
         arrays = [
             self._read_file(
