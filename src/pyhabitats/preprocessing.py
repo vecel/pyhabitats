@@ -4,9 +4,13 @@ from typing import Literal
 import numpy as np
 from scipy.ndimage import convolve
 from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, StandardScaler
+from sklearn.decomposition import PCA
 
 
 class ImageProcessor:
+    def __init__(self) -> None:
+        self.explained_variance_ratio_: np.ndarray | None = None
+
     FIRSTORDER_FEATURES: frozenset[str] = frozenset(
         {
             "firstorder_mean",
@@ -177,18 +181,23 @@ class ImageProcessor:
                     f"Indices must be in range [0, {n_channels - 1}]. Got: {channels}."
                 )
 
-        if is_single_channel:
-            return self._moving_window_single_channel(
-                image, mask, window_shape, features, bins
-            )
+        orig = image[..., np.newaxis] if is_single_channel else image
+        orig = orig.astype(np.float32, copy=False)
 
-        maps = [
-            self._moving_window_single_channel(
-                image[..., ch], mask, window_shape, features, bins
-            )
-            for ch in channels
-        ]
-        return np.concatenate(maps, axis=-1)
+        if is_single_channel:
+            maps = [
+                self._moving_window_single_channel(
+                    image, mask, window_shape, features, bins
+                )
+            ]
+        else:
+            maps = [
+                self._moving_window_single_channel(
+                    image[..., ch], mask, window_shape, features, bins
+                )
+                for ch in channels
+            ]
+        return np.concatenate([orig, *maps], axis=-1)
 
     def _moving_window_single_channel(
         self,
@@ -520,3 +529,46 @@ class ImageProcessor:
             "ngtdm_complexity": complexity,
             "ngtdm_strength": strength,
         }
+
+    def reduce_dimensions(
+        self,
+        image: np.ndarray,
+        mask: np.ndarray,
+        n_components: int | float = 3,
+        random_state: int | None = None,
+    ) -> np.ndarray:
+        if not isinstance(image, np.ndarray) or not isinstance(mask, np.ndarray):
+            raise TypeError("Image and mask must be numpy arrays.")
+
+        if not np.isin(mask, [0, 1]).all():
+            unique = np.unique(mask)
+            raise ValueError(
+                f"Mask must not contain values other than 0 and 1. Found values {unique}."
+            )
+
+        if not mask.ndim <= image.ndim <= mask.ndim + 1:
+            raise ValueError(
+                f"Image must have either same dimensions as mask or one more, "
+                f"got image.ndim={image.ndim}, mask.ndim={mask.ndim}."
+            )
+
+        if image.shape[: mask.ndim] != mask.shape:
+            raise ValueError(
+                f"Image shape {image.shape} does not match mask shape {mask.shape}."
+            )
+
+        roi = image[mask == 1].astype(np.float64)
+        if roi.size == 0:
+            raise ValueError("Mask does not contain any ROI pixels (mask == 1).")
+
+        if roi.ndim == 1:
+            roi = roi.reshape(-1, 1)
+
+        reducer = PCA(n_components=n_components, random_state=random_state)
+        reduced = reducer.fit_transform(roi)
+        self.explained_variance_ratio_ = reducer.explained_variance_ratio_
+
+        result = np.zeros((*mask.shape, reduced.shape[1]), dtype=np.float32)
+        result[mask == 1] = reduced.astype(np.float32)
+
+        return result
