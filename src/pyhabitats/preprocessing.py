@@ -28,8 +28,8 @@ class ImageProcessor:
     SUPPORTED_WINDOW_FEATURES: frozenset[str] = SUPPORTED_WINDOW_FEATURES
 
     def __init__(self) -> None:
-        self.explained_variance_ratio_: np.ndarray | None = None
-        self.last_feature_names_: list[str] = []
+        self.explained_variance_ratio: np.ndarray | None = None
+        self.last_feature_names: list[str] = []
 
     def clip_to_mask(self, image: np.ndarray, mask: np.ndarray) -> np.ndarray:
         result = image.astype(np.float32)
