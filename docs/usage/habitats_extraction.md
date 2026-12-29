@@ -1,7 +1,7 @@
-This document describes the HabitatsExtractor - a main feature of pyhabitats library. Page provides details and advanced reference for its configuration.
+This document describes habitats extraction process - the main feature of pyhabitats library. Page provides details and advanced reference for its configuration.
 
 ## Overview
-HabitatsExtractor's execute method operates on two objects, an image and a mask being numpy arrays. They are typically provided by `ImageLoader` and optional `ImageProcessor`. The `n_habitats` argument tells the extractor, how many habitat regions to find. Argument `algorithm` specifies clusterization algorithm used. There are two algorithms supported: `"kmeans"` and `"gmm"`.
+HabitatsExtractor's execute method operates on two objects, an image and a mask being NumPy arrays. They are typically provided by `ImageLoader` and optional `ImageProcessor`. The `n_habitats` argument tells the extractor, how many habitat regions to find. Argument `algorithm` specifies clusterization algorithm used. There are two algorithms supported: `"kmeans"` and `"gmm"`.
 
 Example below ilustrates typical initialization and usage. The result of execute method is a mask, where each found habitat is assigned a positive integer while background is identified with zeros.
 ```python
