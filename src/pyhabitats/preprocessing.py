@@ -9,7 +9,7 @@ from sklearn.decomposition import PCA
 
 class ImageProcessor:
     def __init__(self) -> None:
-        self.explained_variance_ratio_: np.ndarray | None = None
+        self.explained_variance_ratio: np.ndarray | None = None
 
     FIRSTORDER_FEATURES: frozenset[str] = frozenset(
         {
