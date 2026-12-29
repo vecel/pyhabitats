@@ -157,7 +157,6 @@ def test_resamples_images_in_directory(loader: ImageLoader, directory: str) -> N
     result = loader.load_image(directory, target_spacing=(0.5, 0.5, 0.5))
     assert result.shape == (8, 10, 12, 2)
 
-
 @pytest.fixture
 def ct_image(tmp_path) -> str:
     file_path = tmp_path / "ct_image.nii"
@@ -166,7 +165,6 @@ def ct_image(tmp_path) -> str:
     image.SetSpacing((1.0, 1.0, 1.0))
     sitk.WriteImage(image, str(file_path))
     return str(file_path)
-
 
 def test_resamples_ct_with_rounding_and_negative_default(loader: ImageLoader, ct_image: str) -> None:
     result = loader.load_image(
@@ -178,7 +176,6 @@ def test_resamples_ct_with_rounding_and_negative_default(loader: ImageLoader, ct
     assert np.all(result == np.round(result))
     assert result.min() < 0.0
 
-
 def test_resample_uses_ceil_and_prevents_zero_dimension(loader: ImageLoader, tmp_path) -> None:
     file_path = tmp_path / "thin_image.nii"
     arr = np.ones((2, 5, 5), dtype=np.float32) * 50.0
@@ -189,7 +186,6 @@ def test_resample_uses_ceil_and_prevents_zero_dimension(loader: ImageLoader, tmp
     result = loader.load_image(str(file_path), target_spacing=(2.0, 2.0, 10.0))
     assert result.shape == (1, 3, 3)
 
-
 def test_resample_respects_explicit_default_value(loader: ImageLoader, spaced_image: str) -> None:
     result = loader.load_image(
         spaced_image,
@@ -197,3 +193,17 @@ def test_resample_respects_explicit_default_value(loader: ImageLoader, spaced_im
         default_value=-1024.0,
     )
     assert result.shape == (7, 7, 7)
+
+def test_stores_channel_name_when_loading_single_file(
+    loader: ImageLoader, supported_file: str
+) -> None:
+    loader.load_image(supported_file)
+    assert loader.channel_names == ["supported_image"]
+
+
+@pytest.mark.parametrize("directory", [3 * [(4, 5, 6)]], indirect=True)
+def test_stores_channel_names_when_loading_directory(
+    loader: ImageLoader, directory: str
+) -> None:
+    loader.load_image(directory)
+    assert loader.channel_names == ["image_0", "image_1", "image_2"]
