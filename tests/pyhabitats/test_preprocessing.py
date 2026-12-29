@@ -205,7 +205,6 @@ def constant_3d_data() -> tuple[np.ndarray, np.ndarray]:
     mask[1:6, 1:6, 1:6] = 1
     return image, mask
 
-
 @pytest.fixture
 def checkerboard_3d_data() -> tuple[np.ndarray, np.ndarray]:
     coords = np.indices((7, 7, 7))
@@ -214,26 +213,24 @@ def checkerboard_3d_data() -> tuple[np.ndarray, np.ndarray]:
     mask[1:6, 1:6, 1:6] = 1
     return image, mask
 
-
 def test_moving_window_returns_expected_shape_and_dtype(processor, constant_3d_data):
     image, mask = constant_3d_data
     features = ["firstorder_entropy", *sorted(processor.NGTDM_FEATURES)]
     result = processor.moving_window(image, mask, features=features, window_size=3)
-    assert result.shape == (*mask.shape, 6)
+    assert result.shape == (*mask.shape, 7)
     assert result.dtype == np.float32
+    assert np.allclose(result[..., 0], image)
 
 @pytest.mark.parametrize("window_size", [3, 5, (3, 3, 3), (5, 5, 5)])
 def test_moving_window_accepts_int_and_tuple_window_sizes(processor, constant_3d_data, window_size):
     image, mask = constant_3d_data
     result = processor.moving_window(image, mask, features=["firstorder_mean"], window_size=window_size)
-    assert result.shape == (*mask.shape, 1)
-
+    assert result.shape == (*mask.shape, 2)
 
 def test_moving_window_preserves_zero_background(processor, checkerboard_3d_data):
     image, mask = checkerboard_3d_data
     result = processor.moving_window(image, mask, features=["firstorder_entropy"], window_size=3)
-    assert np.all(result[mask == 0] == 0.0)
-
+    assert np.all(result[mask == 0, 1:] == 0.0)
 
 def test_moving_window_computes_expected_values_for_constant_roi(processor, constant_3d_data):
     image, mask = constant_3d_data
@@ -243,7 +240,7 @@ def test_moving_window_computes_expected_values_for_constant_roi(processor, cons
         "ngtdm_contrast", "ngtdm_busyness", "ngtdm_complexity", "ngtdm_strength",
     ]
     center = processor.moving_window(image, mask, features=features, window_size=3)[3, 3, 3]
-    expected = [10.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1e6, 0.0, 0.0, 0.0, 0.0]
+    expected = [10.0, 10.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1e6, 0.0, 0.0, 0.0, 0.0]
     assert np.allclose(center, expected)
 
 
@@ -251,8 +248,8 @@ def test_moving_window_separates_constant_and_textured_regions(
     processor, constant_3d_data, checkerboard_3d_data
 ):
     features = ["firstorder_entropy", "ngtdm_coarseness", "ngtdm_contrast", "ngtdm_complexity"]
-    const_center = processor.moving_window(*constant_3d_data, features=features, window_size=3)[3, 3, 3]
-    tex_center = processor.moving_window(*checkerboard_3d_data, features=features, window_size=3)[3, 3, 3]
+    const_center = processor.moving_window(*constant_3d_data, features=features, window_size=3)[3, 3, 3, 1:]
+    tex_center = processor.moving_window(*checkerboard_3d_data, features=features, window_size=3)[3, 3, 3, 1:]
     
     assert tex_center[0] > const_center[0] 
     assert tex_center[1] < const_center[1] 
@@ -296,13 +293,14 @@ def test_moving_window_computes_multichannel_features_independently(
     features = ["firstorder_entropy", "ngtdm_coarseness"]
     result = processor.moving_window(multi_img, mask, features=features, window_size=3)
 
-    assert result.shape == (*mask.shape, 4)
+    assert result.shape == (*mask.shape, 6)
 
     single_const = processor.moving_window(const_img, mask, features=features, window_size=3)
     single_tex = processor.moving_window(tex_img, mask, features=features, window_size=3)
 
-    assert np.allclose(result[..., :2], single_const)
-    assert np.allclose(result[..., 2:], single_tex)
+    assert np.allclose(result[..., :2], multi_img)
+    assert np.allclose(result[..., 2:4], single_const[..., 1:])
+    assert np.allclose(result[..., 4:], single_tex[..., 1:])
 
 
 def test_moving_window_processes_selected_channels_with_index(
@@ -315,12 +313,17 @@ def test_moving_window_processes_selected_channels_with_index(
     features = ["firstorder_mean", "firstorder_entropy"]
 
     res_single_idx = processor.moving_window(multi_img, mask, features=features, window_size=3, index=1)
-    assert res_single_idx.shape == (*mask.shape, 2)
-    assert np.allclose(res_single_idx, processor.moving_window(tex_img, mask, features=features, window_size=3))
+    assert res_single_idx.shape == (*mask.shape, 5)
+    assert np.allclose(res_single_idx[..., :3], multi_img)
+    assert np.allclose(
+        res_single_idx[..., 3:],
+        processor.moving_window(tex_img, mask, features=features, window_size=3)[..., 1:],
+    )
 
     res_list_idx = processor.moving_window(multi_img, mask, features=features, window_size=3, index=[0, 2])
-    assert res_list_idx.shape == (*mask.shape, 4)
-    assert np.allclose(res_list_idx[..., :2], res_list_idx[..., 2:])
+    assert res_list_idx.shape == (*mask.shape, 7)
+    assert np.allclose(res_list_idx[..., :3], multi_img)
+    assert np.allclose(res_list_idx[..., 3:5], res_list_idx[..., 5:])
 
 
 @pytest.mark.parametrize(
@@ -350,3 +353,53 @@ def test_moving_window_raises_error_for_invalid_ndim(processor, constant_3d_data
 
     with pytest.raises(ValueError, match="same dimensions as mask or one more"):
         processor.moving_window(image_5d, mask, features=["firstorder_mean"], window_size=3)
+
+def test_reduce_dimensions_returns_expected_shape_dtype_and_zero_background(processor, mask_fixture):
+    rng = np.random.default_rng(42)
+    image_5ch = rng.normal(size=(*mask_fixture.shape, 5)).astype(np.float32)
+
+    result = processor.reduce_dimensions(image_5ch, mask_fixture, n_components=2, random_state=42)
+
+    assert result.shape == (*mask_fixture.shape, 2)
+    assert result.dtype == np.float32
+    assert np.all(result[mask_fixture == 0] == 0.0)
+    assert processor.explained_variance_ratio_ is not None
+    assert len(processor.explained_variance_ratio_) == 2
+    assert np.sum(processor.explained_variance_ratio_) <= 1.0 + 1e-6
+
+
+def test_reduce_dimensions_accepts_float_variance_threshold(processor, mask_fixture):
+    rng = np.random.default_rng(42)
+    image_5ch = rng.normal(size=(*mask_fixture.shape, 5)).astype(np.float32)
+
+    result = processor.reduce_dimensions(image_5ch, mask_fixture, n_components=0.95, random_state=42)
+
+    assert result.shape[: mask_fixture.ndim] == mask_fixture.shape
+    assert result.shape[-1] >= 1
+    assert np.sum(processor.explained_variance_ratio_) >= 0.95
+
+
+def test_reduce_dimensions_works_on_single_channel_image(processor, image_fixture, mask_fixture):
+    result = processor.reduce_dimensions(image_fixture, mask_fixture, n_components=1, random_state=42)
+
+    assert result.shape == (*mask_fixture.shape, 1)
+    assert np.all(result[mask_fixture == 0] == 0.0)
+
+
+def test_reduce_dimensions_raises_for_invalid_inputs(processor, image_fixture, mask_fixture):
+    with pytest.raises(TypeError, match="numpy arrays"):
+        processor.reduce_dimensions([1, 2, 3], mask_fixture)
+
+    non_binary_mask = mask_fixture.copy()
+    non_binary_mask[0, 0] = 2
+    with pytest.raises(ValueError, match="values other than 0 and 1"):
+        processor.reduce_dimensions(image_fixture, non_binary_mask)
+
+    with pytest.raises(ValueError, match="ROI"):
+        processor.reduce_dimensions(image_fixture, np.zeros_like(mask_fixture))
+
+    with pytest.raises(ValueError, match="does not match mask shape"):
+        processor.reduce_dimensions(image_fixture, np.ones((2, 2), dtype=np.uint8))
+
+    with pytest.raises(ValueError, match="same dimensions as mask or one more"):
+        processor.reduce_dimensions(image_fixture[..., None, None], mask_fixture)
