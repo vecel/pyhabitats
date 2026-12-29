@@ -2,36 +2,34 @@ from collections.abc import Callable
 from typing import Literal
 
 import numpy as np
-from scipy.ndimage import convolve
 from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, StandardScaler
 from sklearn.decomposition import PCA
 
+from .window_features import (
+    ALL_WINDOW_FEATURES,
+    FEATURE_TO_IDX,
+    FIRSTORDER_FEATURES,
+    GLCM_FEATURES,
+    GLRLM_FEATURES,
+    GLSZM_FEATURES,
+    NGTDM_FEATURES,
+    SUPPORTED_WINDOW_FEATURES,
+    compute_window_features_3d,
+    precompute_ngtdm_diff,
+)
+
 
 class ImageProcessor:
+    FIRSTORDER_FEATURES: frozenset[str] = FIRSTORDER_FEATURES
+    GLCM_FEATURES: frozenset[str] = GLCM_FEATURES
+    GLRLM_FEATURES: frozenset[str] = GLRLM_FEATURES
+    GLSZM_FEATURES: frozenset[str] = GLSZM_FEATURES
+    NGTDM_FEATURES: frozenset[str] = NGTDM_FEATURES
+    SUPPORTED_WINDOW_FEATURES: frozenset[str] = SUPPORTED_WINDOW_FEATURES
+
     def __init__(self) -> None:
         self.explained_variance_ratio_: np.ndarray | None = None
-
-    FIRSTORDER_FEATURES: frozenset[str] = frozenset(
-        {
-            "firstorder_mean",
-            "firstorder_variance",
-            "firstorder_median",
-            "firstorder_mad",
-            "firstorder_energy",
-            "firstorder_entropy",
-            "firstorder_uniformity",
-        }
-    )
-    NGTDM_FEATURES: frozenset[str] = frozenset(
-        {
-            "ngtdm_coarseness",
-            "ngtdm_contrast",
-            "ngtdm_busyness",
-            "ngtdm_complexity",
-            "ngtdm_strength",
-        }
-    )
-    SUPPORTED_WINDOW_FEATURES: frozenset[str] = FIRSTORDER_FEATURES | NGTDM_FEATURES
+        self.last_feature_names_: list[str] = []
 
     def clip_to_mask(self, image: np.ndarray, mask: np.ndarray) -> np.ndarray:
         result = image.astype(np.float32)
@@ -104,13 +102,24 @@ class ImageProcessor:
         self,
         image: np.ndarray,
         mask: np.ndarray,
-        features: list[str],
+        features: list[str] | None = None,
         window_size: int | tuple[int, ...] = 3,
-        bins: int = 32,
+        bins: int = 16,
         index: int | list[int] | None = None,
     ) -> np.ndarray:
         if not isinstance(image, np.ndarray) or not isinstance(mask, np.ndarray):
             raise TypeError("Image and mask must be numpy arrays.")
+
+        if mask.ndim not in (2, 3):
+            raise ValueError(
+                f"Moving window supports 2D and 3D masks only, got mask.ndim={mask.ndim}."
+            )
+
+        if not np.isin(mask, [0, 1]).all():
+            unique = np.unique(mask)
+            raise ValueError(
+                f"Mask must not contain values other than 0 and 1. Found values {unique}."
+            )
 
         if not mask.ndim <= image.ndim <= mask.ndim + 1:
             raise ValueError(
@@ -122,6 +131,9 @@ class ImageProcessor:
             raise ValueError(
                 f"Image shape {image.shape} does not match mask shape {mask.shape}."
             )
+
+        if not isinstance(bins, int) or isinstance(bins, bool) or bins < 2:
+            raise ValueError(f"Bins must be an integer >= 2, got {bins}.")
 
         if isinstance(window_size, int) and not isinstance(window_size, bool):
             window_shape = (window_size,) * mask.ndim
@@ -141,7 +153,7 @@ class ImageProcessor:
             )
 
         if features is None:
-            features = ["firstorder_entropy", *sorted(self.NGTDM_FEATURES)]
+            features = list(ALL_WINDOW_FEATURES)
         if not features:
             raise ValueError("features list cannot be empty.")
         invalid = [f for f in features if f not in self.SUPPORTED_WINDOW_FEATURES]
@@ -197,6 +209,10 @@ class ImageProcessor:
                 )
                 for ch in channels
             ]
+
+        self.last_feature_names_ = [f"orig_ch{i}" for i in range(n_channels)] + [
+            f"ch{ch}_{feat}" for ch in channels for feat in features
+        ]
         return np.concatenate([orig, *maps], axis=-1)
 
     def _moving_window_single_channel(
@@ -207,81 +223,112 @@ class ImageProcessor:
         features: list[str],
         bins: int,
     ) -> np.ndarray:
+        is_2d = mask.ndim == 2
+        img_3d = image[np.newaxis, ...] if is_2d else image
+        mask_3d = mask[np.newaxis, ...] if is_2d else mask
+        win_3d = (1, window_shape[0], window_shape[1]) if is_2d else window_shape
+        n_dirs = 4 if is_2d else 13
 
-        roi_coords = np.argwhere(mask == 1)
-        radii = tuple(w // 2 for w in window_shape)
+        feature_set = set(features)
+        need_fo = bool(feature_set & self.FIRSTORDER_FEATURES)
+        need_fo_vals = bool(feature_set & {"firstorder_mad", "firstorder_median"})
+        need_fo_entropy = "firstorder_entropy" in feature_set
+        need_glcm = bool(feature_set & self.GLCM_FEATURES)
+        need_glrlm = bool(feature_set & self.GLRLM_FEATURES)
+        need_glszm = bool(feature_set & self.GLSZM_FEATURES)
+        need_ngtdm = bool(feature_set & self.NGTDM_FEATURES)
+        need_bins = (
+            need_fo_entropy or need_glcm or need_glrlm or need_glszm or need_ngtdm
+        )
+
+        roi_coords = np.argwhere(mask_3d == 1).astype(np.int32)
+        radii = tuple(w // 2 for w in win_3d)
         pad_width = tuple((r, r) for r in radii)
 
-        padded_img = np.pad(
-            image.astype(np.float32),
-            pad_width=pad_width,
-            mode="constant",
-            constant_values=0,
+        padded_img = np.ascontiguousarray(
+            np.pad(
+                img_3d.astype(np.float32, copy=False),
+                pad_width=pad_width,
+                mode="constant",
+                constant_values=0.0,
+            )
         )
-        padded_mask = np.pad(
-            mask == 1, pad_width=pad_width, mode="constant", constant_values=False
+        padded_mask = np.ascontiguousarray(
+            np.pad(
+                mask_3d == 1,
+                pad_width=pad_width,
+                mode="constant",
+                constant_values=False,
+            )
         )
 
-        needs_bins = any(
-            f in {"firstorder_entropy", "firstorder_uniformity"}
-            or f in self.NGTDM_FEATURES
-            for f in features
-        )
-        needs_ngtdm = any(f in self.NGTDM_FEATURES for f in features)
-
-        padded_binned = None
-        padded_ngtdm_diff = None
-        padded_ngtdm_valid = None
-
-        if needs_bins:
+        if need_bins:
             binned_img = self.discretize(image, mask, bins=bins)
             binned_1based = np.zeros_like(binned_img, dtype=np.int32)
             binned_1based[mask == 1] = binned_img[mask == 1].astype(np.int32) + 1
-            padded_binned = np.pad(
-                binned_1based, pad_width=pad_width, mode="constant", constant_values=0
-            )
-
-            if needs_ngtdm:
-                diff_map, valid_ngtdm = self._precompute_ngtdm_diff(binned_1based, mask)
-                padded_ngtdm_diff = np.pad(
-                    diff_map, pad_width=pad_width, mode="constant", constant_values=0.0
+            binned_3d = binned_1based[np.newaxis, ...] if is_2d else binned_1based
+            padded_binned = np.ascontiguousarray(
+                np.pad(
+                    binned_3d,
+                    pad_width=pad_width,
+                    mode="constant",
+                    constant_values=0,
                 )
-                padded_ngtdm_valid = np.pad(
-                    valid_ngtdm,
+            )
+        else:
+            binned_1based = None
+            padded_binned = np.empty((1, 1, 1), dtype=np.int32)
+
+        if need_ngtdm and binned_1based is not None:
+            diff_map, valid_ngtdm = precompute_ngtdm_diff(binned_1based, mask)
+            diff_3d = diff_map[np.newaxis, ...] if is_2d else diff_map
+            valid_3d = valid_ngtdm[np.newaxis, ...] if is_2d else valid_ngtdm
+            padded_ngtdm_diff = np.ascontiguousarray(
+                np.pad(
+                    diff_3d,
+                    pad_width=pad_width,
+                    mode="constant",
+                    constant_values=0.0,
+                )
+            )
+            padded_ngtdm_valid = np.ascontiguousarray(
+                np.pad(
+                    valid_3d,
                     pad_width=pad_width,
                     mode="constant",
                     constant_values=False,
                 )
-
-        feature_maps = np.zeros((*mask.shape, len(features)), dtype=np.float32)
-
-        for coord in roi_coords:
-            slices = tuple(slice(c, c + w) for c, w in zip(coord, window_shape))
-            patch_mask = padded_mask[slices]
-            valid_voxels = padded_img[slices][patch_mask]
-            valid_bins = (
-                padded_binned[slices][patch_mask] if padded_binned is not None else None
             )
+        else:
+            padded_ngtdm_diff = np.empty((1, 1, 1), dtype=np.float32)
+            padded_ngtdm_valid = np.empty((1, 1, 1), dtype=np.bool_)
 
-            computed: dict[str, float] = {}
-            if any(f in self.FIRSTORDER_FEATURES for f in features):
-                computed.update(
-                    self._compute_firstorder_features(
-                        valid_voxels, valid_bins, features
-                    )
-                )
-            if needs_ngtdm:
-                ngtdm_mask = padded_ngtdm_valid[slices]
-                computed.update(
-                    self._compute_ngtdm_features(
-                        padded_binned[slices][ngtdm_mask],
-                        padded_ngtdm_diff[slices][ngtdm_mask],
-                    )
-                )
+        feature_slots = np.array(
+            [FEATURE_TO_IDX[f] for f in features], dtype=np.int32
+        )
 
-            feature_maps[tuple(coord)] = [computed[f] for f in features]
+        feature_maps_3d = compute_window_features_3d(
+            padded_img=padded_img,
+            padded_mask=padded_mask,
+            padded_binned=padded_binned,
+            padded_ngtdm_diff=padded_ngtdm_diff,
+            padded_ngtdm_valid=padded_ngtdm_valid,
+            roi_coords=roi_coords,
+            out_shape=mask_3d.shape,
+            window_shape=win_3d,
+            bins=bins,
+            n_dirs=n_dirs,
+            feature_slots=feature_slots,
+            need_fo=need_fo,
+            need_fo_vals=need_fo_vals,
+            need_fo_entropy=need_fo_entropy,
+            need_glcm=need_glcm,
+            need_glrlm=need_glrlm,
+            need_glszm=need_glszm,
+            need_ngtdm=need_ngtdm,
+        )
 
-        return feature_maps
+        return feature_maps_3d[0] if is_2d else feature_maps_3d
 
     def _validate_range(self, value_range: tuple[float, float], name: str) -> None:
         if not isinstance(value_range, tuple) or len(value_range) != 2:
@@ -408,128 +455,6 @@ class ImageProcessor:
             result[:, col] = np.clip(result[:, col], a_min=a_min, a_max=a_max)
         return result
 
-    def _precompute_ngtdm_diff(
-        self, binned_1based: np.ndarray, mask: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray]:
-        kernel = np.ones((3,) * binned_1based.ndim, dtype=np.float32)
-        kernel[(1,) * binned_1based.ndim] = 0.0
-
-        mask_f = (mask == 1).astype(np.float32)
-        neighbor_sum = convolve(
-            binned_1based.astype(np.float32) * mask_f, kernel, mode="constant", cval=0.0
-        )
-        neighbor_count = convolve(mask_f, kernel, mode="constant", cval=0.0)
-
-        valid = (mask == 1) & (neighbor_count > 0)
-        diff_map = np.zeros_like(binned_1based, dtype=np.float32)
-        diff_map[valid] = np.abs(
-            binned_1based[valid] - (neighbor_sum[valid] / neighbor_count[valid])
-        )
-        return diff_map, valid
-
-    def _compute_firstorder_features(
-        self,
-        values: np.ndarray,
-        binned_values: np.ndarray | None,
-        features: list[str],
-    ) -> dict[str, float]:
-        res: dict[str, float] = {}
-        mean_val = (
-            float(np.mean(values))
-            if any(
-                f in features
-                for f in ("firstorder_mean", "firstorder_variance", "firstorder_mad")
-            )
-            else 0.0
-        )
-
-        if "firstorder_mean" in features:
-            res["firstorder_mean"] = mean_val
-        if "firstorder_variance" in features:
-            res["firstorder_variance"] = float(np.mean((values - mean_val) ** 2))
-        if "firstorder_median" in features:
-            res["firstorder_median"] = float(np.median(values))
-        if "firstorder_mad" in features:
-            res["firstorder_mad"] = float(np.mean(np.abs(values - mean_val)))
-        if "firstorder_energy" in features:
-            res["firstorder_energy"] = float(np.sum(values**2))
-
-        if binned_values is not None and any(
-            f in features for f in ("firstorder_entropy", "firstorder_uniformity")
-        ):
-            _, counts = np.unique(binned_values, return_counts=True)
-            probs = counts / counts.sum()
-            if "firstorder_entropy" in features:
-                res["firstorder_entropy"] = float(-np.sum(probs * np.log2(probs)))
-            if "firstorder_uniformity" in features:
-                res["firstorder_uniformity"] = float(np.sum(probs**2))
-
-        return res
-
-    def _compute_ngtdm_features(
-        self, levels: np.ndarray, diffs: np.ndarray
-    ) -> dict[str, float]:
-        n_voxels = levels.size
-        if n_voxels == 0:
-            return {
-                "ngtdm_coarseness": 1e6,
-                "ngtdm_contrast": 0.0,
-                "ngtdm_busyness": 0.0,
-                "ngtdm_complexity": 0.0,
-                "ngtdm_strength": 0.0,
-            }
-
-        unique_i, inv = np.unique(levels, return_inverse=True)
-        n_i = np.bincount(inv).astype(np.float64)
-        p_i = n_i / n_voxels
-        s_i = np.bincount(inv, weights=diffs).astype(np.float64)
-        ngp = unique_i.size
-
-        i_col = unique_i[:, None].astype(np.float64)
-        j_row = unique_i[None, :].astype(np.float64)
-        pi_col = p_i[:, None]
-        pj_row = p_i[None, :]
-        si_col = s_i[:, None]
-        sj_row = s_i[None, :]
-
-        diff_ij = np.abs(i_col - j_row)
-        sq_diff_ij = (i_col - j_row) ** 2
-
-        ps_sum = float(np.sum(p_i * s_i))
-        s_sum = float(np.sum(s_i))
-
-        coarseness = 1e6 if ps_sum == 0.0 else 1.0 / ps_sum
-        contrast = (
-            0.0
-            if ngp <= 1
-            else float(
-                np.sum(pi_col * pj_row * sq_diff_ij)
-                / (ngp * (ngp - 1))
-                * (s_sum / n_voxels)
-            )
-        )
-        busyness_denom = float(np.sum(np.abs(i_col * pi_col - j_row * pj_row)))
-        busyness = (
-            0.0 if (ngp <= 1 or busyness_denom == 0.0) else ps_sum / busyness_denom
-        )
-        complexity = float(
-            np.sum(diff_ij * (pi_col * si_col + pj_row * sj_row) / (pi_col + pj_row))
-            / n_voxels
-        )
-        strength = (
-            0.0
-            if s_sum == 0.0
-            else float(np.sum((pi_col + pj_row) * sq_diff_ij) / s_sum)
-        )
-
-        return {
-            "ngtdm_coarseness": coarseness,
-            "ngtdm_contrast": contrast,
-            "ngtdm_busyness": busyness,
-            "ngtdm_complexity": complexity,
-            "ngtdm_strength": strength,
-        }
-
     def reduce_dimensions(
         self,
         image: np.ndarray,
@@ -563,6 +488,25 @@ class ImageProcessor:
 
         if roi.ndim == 1:
             roi = roi.reshape(-1, 1)
+
+        max_components = min(roi.shape[0], roi.shape[1])
+
+        if isinstance(n_components, bool) or not isinstance(
+            n_components, (int, float)
+        ):
+            raise TypeError(
+                f"n_components must be an int or float, got {type(n_components)}."
+            )
+
+        if isinstance(n_components, int):
+            if not 1 <= n_components <= max_components:
+                raise ValueError(
+                    f"n_components must be in range [1, {max_components}], got {n_components}."
+                )
+        elif not 0.0 < n_components < 1.0:
+            raise ValueError(
+                f"Float n_components must be in (0.0, 1.0), got {n_components}."
+            )
 
         reducer = PCA(n_components=n_components, random_state=random_state)
         reduced = reducer.fit_transform(roi)
