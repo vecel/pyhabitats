@@ -318,10 +318,8 @@ def _compute_glrlm_patch(
     n_dirs: int,
 ) -> tuple[float, float, float]:
     max_run = wz
-    if wy > max_run:
-        max_run = wy
-    if wx > max_run:
-        max_run = wx
+    max_run = max(max_run, wy)
+    max_run = max(max_run, wx)
 
     R = np.zeros((bins, max_run), dtype=np.int32)
     total_runs = 0
@@ -341,9 +339,13 @@ def _compute_glrlm_patch(
                     pz = dz - step_z
                     py = dy - step_y
                     px = dx - step_x
-                    if 0 <= pz < wz and 0 <= py < wy and 0 <= px < wx:
-                        if padded_binned[z0 + pz, y0 + py, x0 + px] == b:
-                            continue
+                    if (
+                        0 <= pz < wz
+                        and 0 <= py < wy
+                        and 0 <= px < wx
+                        and padded_binned[z0 + pz, y0 + py, x0 + px] == b
+                    ):
+                        continue
 
                     run_len = 1
                     nz = dz + step_z
@@ -448,13 +450,16 @@ def _compute_glszm_patch(
                                 nx = cx + ox
                                 if nx < 0 or nx >= wx:
                                     continue
-                                if visited[nz, ny, nx] == 0:
-                                    if padded_binned[z0 + nz, y0 + ny, x0 + nx] == b:
-                                        visited[nz, ny, nx] = 1
-                                        top += 1
-                                        stack_z[top] = nz
-                                        stack_y[top] = ny
-                                        stack_x[top] = nx
+                                
+                                if (
+                                    visited[nz, ny, nx] == 0
+                                    and padded_binned[z0 + nz, y0 + ny, x0 + nx] == b
+                                ):
+                                    visited[nz, ny, nx] = 1
+                                    top += 1
+                                    stack_z[top] = nz
+                                    stack_y[top] = ny
+                                    stack_x[top] = nx
 
                 sz_counts[zone_size] += 1
                 n_zones += 1
