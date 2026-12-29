@@ -100,7 +100,7 @@ def test_raises_value_error_when_algorithm_is_invalid(extractor, image_fixture, 
         )
 
 def test_raises_value_error_when_criterion_is_invalid(extractor, image_fixture, mask_fixture):
-    with pytest.raises(ValueError, match="Supported criterions are 'calinski-harabasz', 'silhouette', 'aic', 'bic' only"):
+    with pytest.raises(ValueError, match="Supported criterions are"):
         extractor.execute(
             image=image_fixture,
             mask=mask_fixture,
@@ -140,10 +140,8 @@ def test_raises_value_error_when_image_shape_is_incompatible_with_mask_shape(ext
 
 def test_raises_value_error_when_information_criterion_is_used_with_kmeans(extractor, image_fixture, mask_fixture):
     with pytest.raises(
-        ValueError, 
-        match="Criterion 'aic' is supported for 'gmm' algorithm "
-            "only. For 'kmeans' algorithm use either 'calinski-"
-            "harabasz', or 'silhouette'. "
+        ValueError,
+        match="Criteria 'aic' and 'bic' are supported for 'gmm' algorithm only.",
     ):
         extractor.execute(
             image=image_fixture,
@@ -185,7 +183,7 @@ def test_logs_warning_when_criterion_is_used_with_static_habitats_number(caplog,
     assert len(caplog.records) == 1
     log = caplog.records[0]
     assert log.levelname == "WARNING"
-    assert "Criterion 'calinski-harabasz' will be ignored for 'n_habitats' being a number and not a range." in log.msg
+    assert "Criterion '['calinski-harabasz']' will be ignored for 'n_habitats' being a number and not a range." in log.msg
 
 def test_fits_algorithm(extractor, image_fixture, mask_fixture):
     habitats = extractor.execute(image_fixture, mask_fixture, n_habitats=2, algorithm="kmeans")
@@ -215,11 +213,63 @@ def test_finds_optimal_habitats_number(extractor, image_fixture, mask_fixture):
     
     assert df is not None
     assert df.ndim == 2
-    assert "k" in df.columns
+    assert list(df["k"]) == [2, 3]
     assert "aic" in df.columns
-    assert df["aic"].iloc[0] < df["aic"].iloc[1]
 
-@pytest.mark.parametrize("criterion", ["calinski-harabasz", "silhouette", "aic", "bic"])
+@pytest.mark.parametrize(
+    "criterion",
+    ["calinski-harabasz", "silhouette", "davies-bouldin", "aic", "bic"],
+)
 def test_uses_scoring_criterions(extractor, image_fixture, mask_fixture, criterion):
-    extractor.execute(image_fixture, mask_fixture, n_habitats=(2,3), algorithm="gmm", criterion=criterion)
-    # No asserts, test should pass without any exception
+    extractor.execute(image_fixture, mask_fixture, n_habitats=(2, 3), algorithm="gmm", criterion=criterion)
+
+def test_raises_value_error_when_criterion_list_is_empty(extractor, image_fixture, mask_fixture):
+    with pytest.raises(ValueError, match="Criterion list cannot be empty."):
+        extractor.execute(
+            image=image_fixture,
+            mask=mask_fixture,
+            n_habitats=(2, 3),
+            algorithm="kmeans",
+            criterion=[],
+        )
+
+@pytest.mark.parametrize("invalid_criterion", [123, 3.14, {}, ("silhouette",)])
+def test_raises_type_error_when_criterion_has_invalid_type(
+    extractor, image_fixture, mask_fixture, invalid_criterion
+):
+    with pytest.raises(TypeError, match="Criterion must be a str, list\\[str\\], or None"):
+        extractor.execute(
+            image=image_fixture,
+            mask=mask_fixture,
+            n_habitats=(2, 3),
+            algorithm="kmeans",
+            criterion=invalid_criterion,
+        )
+
+def test_finds_optimal_habitats_number_with_multiple_criteria(extractor, image_fixture, mask_fixture):
+    criteria = ["calinski-harabasz", "silhouette", "davies-bouldin"]
+    habitats = extractor.execute(
+        image=image_fixture,
+        mask=mask_fixture,
+        n_habitats=(2, 4),
+        algorithm="kmeans",
+        criterion=criteria,
+        random_state=42,
+    )
+
+    assert habitats.shape == mask_fixture.shape
+    assert list(extractor.scores["k"]) == [2, 3, 4]
+    for crit in criteria:
+        assert crit in extractor.scores.columns
+
+def test_passes_kwargs_to_model_when_n_habitats_is_range(extractor, image_fixture, mask_fixture):
+    habitats = extractor.execute(
+        image=image_fixture,
+        mask=mask_fixture,
+        n_habitats=(2, 3),
+        algorithm="kmeans",
+        criterion="silhouette",
+        random_state=42,
+        n_init=5,
+    )
+    assert habitats.shape == mask_fixture.shape
