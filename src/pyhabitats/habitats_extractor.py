@@ -11,7 +11,11 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
-from sklearn.metrics import calinski_harabasz_score, silhouette_score, davies_bouldin_score
+from sklearn.metrics import (
+    calinski_harabasz_score,
+    davies_bouldin_score,
+    silhouette_score,
+)
 from sklearn.mixture import GaussianMixture
 
 logger = logging.getLogger(__name__)
@@ -32,9 +36,10 @@ class HabitatsExtractor:
         mask: np.ndarray,
         n_habitats: int | tuple[int, int],
         algorithm: Literal["kmeans", "gmm"],
-        criterion: Criterion | list[Criterion] | None = None,
+        criterion: ( Literal["calinski-harabasz", "silhouette", "davies-bouldin", "aic", "bic"]| 
+            list[Literal["calinski-harabasz", "silhouette", "davies-bouldin", "aic", "bic"]] | None) = None,
         random_state: int | None = None,
-        **kwargs: Any,
+        **kwargs: dict[str, Any],
     ) -> np.ndarray:
         """Identifies habitats in image.
 
@@ -54,7 +59,7 @@ class HabitatsExtractor:
                 ``"gmm"``.
             criterion: Criterion used to select the optimal number of habitats when
                 ``n_habitats`` is a range. Supports ``"calinski-harabasz"``,
-                ``"silhouette"``, ``"aic"`` and ``"bic"``. Criterions ``"aic"``
+                ``"silhouette"``, ``davies-bouldin``, ``"aic"`` and ``"bic"``. Criterions ``"aic"``
                 and ``"bic"`` are supported for algorithm ``"gmm"`` only. Defaults
                 to ``None``.
 
@@ -190,7 +195,7 @@ class HabitatsExtractor:
         algorithm: str,
         scoring: list[str] | None,
         random_state: int | None = None,
-        **kwargs: Any,
+        **kwargs: Any, # noqa: ANN401
     ) -> tuple[int, KMeans | GaussianMixture]:
 
         if isinstance(n_habitats, int):
@@ -222,7 +227,7 @@ class HabitatsExtractor:
             best_idx = df[crit].idxmin() if lower_better else df[crit].idxmax()
             best_ks.append(int(df.loc[best_idx, "k"]))
 
-        best_k = int(round(float(np.median(best_ks))))
+        best_k = round(float(np.median(best_ks)))
 
         return best_k, models[best_k]
 
