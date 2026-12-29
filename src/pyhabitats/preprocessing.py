@@ -2,8 +2,8 @@ from collections.abc import Callable
 from typing import Literal
 
 import numpy as np
-from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, StandardScaler
 from sklearn.decomposition import PCA
+from sklearn.preprocessing import KBinsDiscretizer, MinMaxScaler, StandardScaler
 
 from .window_features import (
     ALL_WINDOW_FEATURES,
@@ -210,7 +210,7 @@ class ImageProcessor:
                 for ch in channels
             ]
 
-        self.last_feature_names_ = [f"orig_ch{i}" for i in range(n_channels)] + [
+        self.last_feature_names = [f"orig_ch{i}" for i in range(n_channels)] + [
             f"ch{ch}_{feat}" for ch in channels for feat in features
         ]
         return np.concatenate([orig, *maps], axis=-1)
@@ -459,7 +459,7 @@ class ImageProcessor:
         self,
         image: np.ndarray,
         mask: np.ndarray,
-        n_components: int | float = 3,
+        n_components: float = 3,
         random_state: int | None = None,
     ) -> np.ndarray:
         if not isinstance(image, np.ndarray) or not isinstance(mask, np.ndarray):
@@ -510,7 +510,7 @@ class ImageProcessor:
 
         reducer = PCA(n_components=n_components, random_state=random_state)
         reduced = reducer.fit_transform(roi)
-        self.explained_variance_ratio_ = reducer.explained_variance_ratio_
+        self.explained_variance_ratio = reducer.explained_variance_ratio_
 
         result = np.zeros((*mask.shape, reduced.shape[1]), dtype=np.float32)
         result[mask == 1] = reduced.astype(np.float32)
