@@ -1,5 +1,3 @@
-"""Numba-accelerated moving-window radiomic feature extraction."""
-
 import math
 
 import numpy as np
