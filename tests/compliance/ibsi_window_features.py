@@ -80,5 +80,5 @@ def test_feature_matches_ibsi_digital_phantom(
     ref = reference[feature_name]
 
     assert val == pytest.approx(ref, rel=1e-2, abs=1e-3), (
-        f"{feature_name}: obliczono={val:.6f}, IBSI ref={ref}"
+        f"{feature_name}: computed={val:.6f}, IBSI ref={ref}"
     )
