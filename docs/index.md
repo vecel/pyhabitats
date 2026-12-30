@@ -11,9 +11,11 @@ Library provides the following features:
 3. Radiomic features extraction. Utilizes pyradiomics library to extract radiomic features for each identified habitat.
 
 ## Contributing
+TODO
 [//]: # (Add link to gh issues)
 
 ## License
+TODO
 [//]: # (Add license)
 
 [//]: # (Consider adding list of supported formats somewhere in the docs)
