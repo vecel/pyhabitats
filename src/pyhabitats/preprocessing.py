@@ -20,11 +20,11 @@ from .window_features import (
 
 
 class ImageProcessor:
-    FIRSTORDER_FEATURES: frozenset[str] = FIRSTORDER_FEATURES
-    GLCM_FEATURES: frozenset[str] = GLCM_FEATURES
-    GLRLM_FEATURES: frozenset[str] = GLRLM_FEATURES
-    GLSZM_FEATURES: frozenset[str] = GLSZM_FEATURES
-    NGTDM_FEATURES: frozenset[str] = NGTDM_FEATURES
+    FIRSTORDER_FEATURES: tuple[str, ...] = FIRSTORDER_FEATURES
+    GLCM_FEATURES: tuple[str, ...] = GLCM_FEATURES
+    GLRLM_FEATURES: tuple[str, ...] = GLRLM_FEATURES
+    GLSZM_FEATURES: tuple[str, ...] = GLSZM_FEATURES
+    NGTDM_FEATURES: tuple[str, ...] = NGTDM_FEATURES
     SUPPORTED_WINDOW_FEATURES: frozenset[str] = SUPPORTED_WINDOW_FEATURES
 
     def __init__(self) -> None:
@@ -230,13 +230,13 @@ class ImageProcessor:
         n_dirs = 4 if is_2d else 13
 
         feature_set = set(features)
-        need_fo = bool(feature_set & self.FIRSTORDER_FEATURES)
-        need_fo_vals = bool(feature_set & {"firstorder_mad", "firstorder_median"})
+        need_fo = not feature_set.isdisjoint(self.FIRSTORDER_FEATURES)
+        need_fo_vals = not feature_set.isdisjoint(("firstorder_mad", "firstorder_median"))
         need_fo_entropy = "firstorder_entropy" in feature_set
-        need_glcm = bool(feature_set & self.GLCM_FEATURES)
-        need_glrlm = bool(feature_set & self.GLRLM_FEATURES)
-        need_glszm = bool(feature_set & self.GLSZM_FEATURES)
-        need_ngtdm = bool(feature_set & self.NGTDM_FEATURES)
+        need_glcm = not feature_set.isdisjoint(self.GLCM_FEATURES)
+        need_glrlm = not feature_set.isdisjoint(self.GLRLM_FEATURES)
+        need_glszm = not feature_set.isdisjoint(self.GLSZM_FEATURES)
+        need_ngtdm = not feature_set.isdisjoint(self.NGTDM_FEATURES)
         need_bins = (
             need_fo_entropy or need_glcm or need_glrlm or need_glszm or need_ngtdm
         )

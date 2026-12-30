@@ -4,50 +4,13 @@ import numpy as np
 from numba import njit, prange
 from scipy.ndimage import convolve
 
-FIRSTORDER_FEATURES: frozenset[str] = frozenset(
-    {
-        "firstorder_entropy",
-        "firstorder_mad",
-        "firstorder_median",
-    }
-)
-GLCM_FEATURES: frozenset[str] = frozenset(
-    {
-        "glcm_difference_average",
-        "glcm_difference_entropy",
-        "glcm_difference_variance",
-        "glcm_imc1",
-        "glcm_imc2",
-        "glcm_inverse_variance",
-        "glcm_joint_energy",
-        "glcm_joint_entropy",
-        "glcm_sum_entropy",
-    }
-)
-GLRLM_FEATURES: frozenset[str] = frozenset(
-    {
-        "glrlm_long_run_emphasis",
-        "glrlm_run_entropy",
-        "glrlm_run_variance",
-    }
-)
-GLSZM_FEATURES: frozenset[str] = frozenset(
-    {
-        "glszm_size_zone_non_uniformity_normalized",
-        "glszm_small_area_high_gray_level_emphasis",
-    }
-)
-NGTDM_FEATURES: frozenset[str] = frozenset(
-    {
-        "ngtdm_contrast",
-        "ngtdm_strength",
-    }
-)
-
-ALL_WINDOW_FEATURES: tuple[str, ...] = (
+FIRSTORDER_FEATURES: tuple[str, ...] = (
     "firstorder_entropy",
     "firstorder_mad",
     "firstorder_median",
+)
+
+GLCM_FEATURES: tuple[str, ...] = (
     "glcm_difference_average",
     "glcm_difference_entropy",
     "glcm_difference_variance",
@@ -57,13 +20,30 @@ ALL_WINDOW_FEATURES: tuple[str, ...] = (
     "glcm_joint_energy",
     "glcm_joint_entropy",
     "glcm_sum_entropy",
+)
+
+GLRLM_FEATURES: tuple[str, ...] = (
     "glrlm_long_run_emphasis",
     "glrlm_run_entropy",
     "glrlm_run_variance",
+)
+
+GLSZM_FEATURES: tuple[str, ...] = (
     "glszm_size_zone_non_uniformity_normalized",
     "glszm_small_area_high_gray_level_emphasis",
+)
+
+NGTDM_FEATURES: tuple[str, ...] = (
     "ngtdm_contrast",
     "ngtdm_strength",
+)
+
+ALL_WINDOW_FEATURES: tuple[str, ...] = (
+    *FIRSTORDER_FEATURES,
+    *GLCM_FEATURES,
+    *GLRLM_FEATURES,
+    *GLSZM_FEATURES,
+    *NGTDM_FEATURES,
 )
 
 SUPPORTED_WINDOW_FEATURES: frozenset[str] = frozenset(ALL_WINDOW_FEATURES)
