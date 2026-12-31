@@ -22,6 +22,7 @@ dependencies = [
     "scikit-learn",
     "simpleitk",
     "pysera",
+    "numba>=0.68.1",
 ]
 
 [project.scripts]
