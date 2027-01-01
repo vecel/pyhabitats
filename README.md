@@ -1,6 +1,8 @@
 # Pyhabitats
 Python library for habitat segmentation of medical images. 
 
+[![Tests](https://img.shields.io/github/actions/workflow/status/vecel/pyhabitats/tests.yml?branch=main&label=tests)](https://github.com/vecel/pyhabitats/actions/workflows/tests.yml)
+
 ## Table of Contents
 
 1. [Installation](#installation)
@@ -71,7 +73,7 @@ habitat_id PatientID ROI img_dim_x_init_img img_dim_y_init_img ...
 ```
 
 ## Documentation
-Check our [documentation](https://vecel.github.io/pyhabitats/) for extended features reference and usage guides.
+Check our [documentation](https://vecel.github.io/pyhabitats/) for extended feature reference and usage guide.
 
 ## Support
 - **Documentation:** https://vecel.github.io/pyhabitats/
