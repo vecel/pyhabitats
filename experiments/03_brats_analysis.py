@@ -4,6 +4,14 @@ __generated_with = "0.25.1"
 app = marimo.App(width="medium")
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    This notebook uses BraTS dataset available on Kaggle: https://www.kaggle.com/datasets/awsaf49/brats2020-training-data.
+    """)
+    return
+
+
 @app.cell
 def _():
     patient_id = 3
@@ -12,6 +20,8 @@ def _():
 
 @app.cell(hide_code=True)
 def imports():
+    import marimo as mo
+
     from pathlib import Path
 
     import matplotlib.pyplot as plt
@@ -33,6 +43,7 @@ def imports():
         Path,
         adjusted_rand_score,
         dice_score,
+        mo,
         np,
         plt,
     )
@@ -129,7 +140,6 @@ def _(mask, np, original_image, plt):
     fig.tight_layout()
     plt.show()
 
-
     return image_slice, roi_overlay, z_index
 
 
@@ -150,7 +160,7 @@ def _(
     def _():
         habitats_slice = habitats[z_index, :, :]
         habitats_overlay = np.ma.masked_where(habitats_slice == 0, habitats_slice)
-    
+
         fig, axes = plt.subplots(1, 2, figsize=(10, 5))
         axes[0].imshow(image_slice, cmap="gray")
         axes[0].imshow(habitats_overlay, cmap="tab20", alpha=0.4, vmin=1, vmax=4)

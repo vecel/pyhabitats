@@ -4,6 +4,14 @@ __generated_with = "0.25.1"
 app = marimo.App(width="medium")
 
 
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    This notebook uses synthetic dataset derived from Brisc dataset available on Kaggle: https://www.kaggle.com/datasets/briscdataset/brisc2025.
+    """)
+    return
+
+
 @app.cell
 def _():
     patient_id = 0
@@ -12,6 +20,8 @@ def _():
 
 @app.cell(hide_code=True)
 def imports():
+    import marimo as mo
+
     from pathlib import Path
 
     import matplotlib.pyplot as plt
@@ -32,6 +42,7 @@ def imports():
         ImageProcessor,
         Path,
         dice_score,
+        mo,
         np,
         plt,
         rand_score,

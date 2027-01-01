@@ -5,7 +5,17 @@ app = marimo.App(width="medium")
 
 
 @app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    This notebook uses BraTS dataset available on Kaggle: https://www.kaggle.com/datasets/awsaf49/brats2020-training-data.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
 def imports():
+    import marimo as mo
+
     from pathlib import Path
 
     from sklearn.metrics import adjusted_rand_score
@@ -28,6 +38,7 @@ def imports():
         adjusted_rand_score,
         data_root,
         dice_score,
+        mo,
         np,
         pd,
     )

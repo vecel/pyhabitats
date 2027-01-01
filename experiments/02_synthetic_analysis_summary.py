@@ -5,7 +5,17 @@ app = marimo.App(width="medium")
 
 
 @app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    This notebook uses synthetic dataset derived from Brisc dataset available on Kaggle: https://www.kaggle.com/datasets/briscdataset/brisc2025.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
 def imports():
+    import marimo as mo
+
     from pathlib import Path
 
     from sklearn.metrics import rand_score
@@ -27,6 +37,7 @@ def imports():
         ImageProcessor,
         data_root,
         dice_score,
+        mo,
         np,
         pd,
         rand_score,
