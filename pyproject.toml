@@ -1,32 +1,32 @@
 [project]
 name = "pyhabitats"
 version = "0.5.1"
-description = "Add your description here"
+description = "Library for habitat segmentation from medical images."
 readme = "README.md"
 authors = [
     { name = "Mateusz Karandys", email = "mateusz.karandys@gmail.com" },
     { name = "Aleksander Luckner", email = "olekluckn@gmail.com" }
 ]
-# requires-python = ">=3.14"
-requires-python = ">=3.11, <3.12"
+
+requires-python = ">=3.11"
 
 dependencies = [
-    # "numpy>=2.5.3",
-    # "pandas>=3.1.0",
-    # "pytest-cov>=7.1.0",
-    # "scikit-learn>=1.9.1",
-    # "simpleitk>=2.5.6",
-    "numpy",
-    "pandas",
-    "pytest-cov",
-    "scikit-learn",
-    "simpleitk",
-    "pysera",
     "numba>=0.68.1",
+    "numpy>=2.4.6",
+    "pandas>=3.1.2",
+    "pysera>=2.1.5",
+    "pytest-cov>=7.1.0",
+    "scikit-learn>=1.9.1",
+    "simpleitk>=2.6.0",
 ]
 
 [project.scripts]
 pyhabitats = "pyhabitats:main"
+
+[project.urls]
+Homepage = "https://github.com/vecel/pyhabitats"
+Documentation = "https://vecel.github.io/pyhabitats/"
+Issues = "https://github.com/vecel/pyhabitats/issues"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
